@@ -14,6 +14,8 @@ from tempfile import NamedTemporaryFile, mkdtemp
 from threading import RLock
 from typing import Any
 
+from ._paths import is_junction
+
 
 _MANIFEST = ".elablink.json"
 _CATALOG = "index.json"
@@ -102,7 +104,7 @@ def _file_manifest(filepath: Path) -> Path:
 
 
 def _manifest_source(manifest: Path, filepath: Path) -> RemoteSource:
-    if manifest.is_symlink() or getattr(manifest, "is_junction", lambda: False)():
+    if manifest.is_symlink() or is_junction(manifest):
         raise ValueError("eLabLink source metadata must not use symbolic links or junctions")
     if not manifest.is_file():
         raise ValueError(f"The eLabLink source metadata is not a file: {manifest}")

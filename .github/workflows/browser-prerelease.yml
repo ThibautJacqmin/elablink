@@ -18,6 +18,32 @@ permissions:
   contents: read
 
 jobs:
+  core-minimum:
+    name: Core wheel on Windows / Python 3.10
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Test core-only relationships and Windows file handling
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m venv "$RUNNER_TEMP/core-venv"
+          core_python="$RUNNER_TEMP/core-venv/Scripts/python.exe"
+          wheel=(dist/*.whl)
+          "$core_python" -m pip install "${wheel[0]}"
+          "$core_python" -m pip check
+          mkdir -p "$RUNNER_TEMP/core-tests/tools"
+          cp -R tests "$RUNNER_TEMP/core-tests/"
+          cp -R tools/windows_installer "$RUNNER_TEMP/core-tests/tools/"
+          cd "$RUNNER_TEMP/core-tests"
+          "$core_python" -m unittest -v tests.test_security_core tests.test_relationships tests.test_attachment_working_folder tests.test_windows_installer
+
   browser:
     name: Wheel and offline GUI on ${{ matrix.os }}
     strategy:

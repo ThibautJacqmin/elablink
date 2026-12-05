@@ -6,15 +6,17 @@ Work with your eLabFTW notebook from Python.
 
 ## Choose your installation
 
-1. **Python wrapper only (stable v0.2.0).** For scripts and notebooks, run this in your Python 3.10+ project environment on Windows, macOS or Linux.
+eLabLink **v1.0.0rc1** offers two installation choices. The [stable Python wrapper v0.2.0](https://github.com/ThibautJacqmin/elablink/releases/tag/v0.2.0) is also available.
+
+1. **Python wrapper only.** To try the release candidate in scripts or notebooks, run this in your Python 3.10+ project environment on Windows, macOS or Linux.
 
    ```console
-   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v0.2.0/elablink-0.2.0-py3-none-any.whl"
+   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc1/elablink-1.0.0rc1-py3-none-any.whl"
    ```
 
    [Configure the Python wrapper](docs/installation.rst)
 
-2. **Python wrapper + Attachment Browser (experimental v0.3.0a3).** Choose this to search eLabFTW records and manage attachments in a desktop window. One setup installs both in a dedicated Python environment. On Windows x64, extract the ZIP and double-click `Install-eLabLink-Attachment-Browser.cmd`. On macOS or Linux, use the wheel and the platform instructions. [Windows setup ZIP](https://github.com/ThibautJacqmin/elablink/releases/download/v0.3.0a3/eLabLink-Attachment-Browser-Setup-0.3.0a3-Windows-x64.zip) · [Browser setup for all platforms](docs/attachment_browser.rst)
+2. **Python wrapper + experimental Attachment Browser.** Choose this to search eLabFTW records and manage attachments in a desktop window. One setup installs both in a dedicated Python environment. On Windows x64, extract the ZIP and double-click `Install-eLabLink-Attachment-Browser.cmd`. On macOS or Linux, use the wheel and the platform instructions. [Windows setup ZIP](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc1/eLabLink-Attachment-Browser-Setup-1.0.0rc1-Windows-x64.zip) · [Browser setup for all platforms](docs/attachment_browser.rst)
 
 ## Using the Python wrapper
 
@@ -118,9 +120,9 @@ See the [release notes](CHANGELOG.rst) for compatibility and known limitations.
 
 ## Experimental desktop attachment browser
 
-The optional browser in **0.3.0a3** lets you search experiments and resources
-and manage their attached files from a desktop window. It is under active
-development and has had less testing than the core Python interface.
+The optional browser in **1.0.0rc1** lets you search experiments and resources
+and manage their attached files from a desktop window. The browser also displays incoming and outgoing links between
+records. Select a record and click **Show record links** to explore the diagram.
 [Attachment browser setup and usage](docs/attachment_browser.rst)
 
 ## Author and acknowledgements

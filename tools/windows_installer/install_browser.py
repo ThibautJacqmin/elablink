@@ -59,7 +59,7 @@ def _powershell(script, **values):
     exe = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     command = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); " + script
     env = os.environ.copy()
-    env["PSModulePath"] = str(exe.parent / "Modules")
+    env["PSMODULEPATH"] = str(exe.parent / "Modules")
     env.update({k: str(v) for k, v in values.items()})
     result = subprocess.run([str(exe), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
                             env=env, capture_output=True, encoding="utf-8", errors="replace")

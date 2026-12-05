@@ -15,7 +15,7 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from ._paths import absolute_storage_path
+from ._paths import absolute_storage_path, is_junction
 from .async_experiment import AsyncExperiment
 from .bridge import Bridge
 from .client import Client
@@ -61,7 +61,7 @@ def _future_error(future: Future) -> Optional[BaseException]:
 def _check_source_path(path: Path) -> None:
     """Do not follow links while capturing files from an acquisition folder."""
     for entry in (path, *path.parents):
-        if entry.is_symlink() or getattr(entry, "is_junction", lambda: False)():
+        if entry.is_symlink() or is_junction(entry):
             raise ValueError("Acquisition attachments must not use symbolic links or junctions.")
 
 

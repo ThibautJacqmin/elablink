@@ -25,7 +25,7 @@ def _require_browser_dependencies():
         except PackageNotFoundError as error:
             raise ImportError(
                 f"{package} is missing from this Python environment. "
-                "Install this eLabLink prerelease with its elablink[browser] extra."
+                "Install eLabLink with its elablink[browser] extra in this Python environment."
             ) from error
 
 
@@ -37,7 +37,7 @@ def main(argv=None):
     return run_browser(argv)
 
 
-def browse_files(entity, folder=None) -> subprocess.Popen:
+def browse_files(entity, folder=None, *, relationships=False) -> subprocess.Popen:
     """Open a PyQt6 window for one experiment or resource and return immediately.
 
     The child process reads the same configuration file and owns its API client.
@@ -63,6 +63,8 @@ def browse_files(entity, folder=None) -> subprocess.Popen:
         "--config-path", str(configuration),
         "--entity-type", entity.entity_type, "--entity-id", str(entity.ID),
     ]
+    if relationships:
+        command.append("--relationships")
     if folder is not None:
         command.extend(["--folder", str(folder)])
     return _launch_window(command, "browser")

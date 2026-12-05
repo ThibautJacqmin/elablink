@@ -80,6 +80,23 @@ class BrowserLaunchTests(unittest.TestCase):
                     Experiment(SimpleNamespace(config_path=missing), 17).browse_files()
             launch.assert_not_called()
 
+    def test_browse_relationships_opens_the_graph_for_each_record_type(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "elablink.conf"
+            config.touch()
+            api = SimpleNamespace(config_path=config)
+            for record in (Experiment(api, 17), Resource(api, 17)):
+                with (
+                    self.subTest(entity_type=record.entity_type),
+                    patch("elablink.attachment_browser._require_browser_dependencies"),
+                    patch("elablink.attachment_browser._launch_window") as launch,
+                ):
+                    self.assertIs(record.browse_relationships(), launch.return_value)
+                    command = launch.call_args.args[0]
+                    self.assertEqual(command[-5:], [
+                        "--entity-type", record.entity_type, "--entity-id", "17", "--relationships",
+                    ])
+
     def test_selected_working_folder_is_passed_to_the_independent_browser(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

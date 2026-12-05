@@ -22,10 +22,29 @@ import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
-from typing import Any, Mapping, Optional
+from typing import TYPE_CHECKING, Any, Mapping, Optional
 from urllib.parse import urlencode
 
 import elabapi_python as ep
+
+if TYPE_CHECKING:
+    from .relationships import LinkGraph
+
+
+def _read_record_json(getter, record_id: int, **request_options) -> dict[str, Any]:
+    """Read one authenticated SDK detail response, keeping the server's JSON fields."""
+    response = getter(record_id, _preload_content=False, **request_options)
+    try:
+        record = json.loads(response.data)
+    finally:
+        try:
+            response.close()
+        finally:
+            response.release_conn()
+    if (not isinstance(record, dict) or type(record.get("id")) is not int
+            or record["id"] != record_id):
+        raise ValueError("The eLabFTW response did not identify the requested record")
+    return record
 
 
 class Experiment:
@@ -108,18 +127,7 @@ class Experiment:
     def _read_sdk_record(self, getter, api_client) -> dict[str, Any]:
         # SDK 6.0.1 drops Entity.team and dynamic metadata keys while decoding.
         # Parse the single response, preserving SDK normalization for other fields.
-        response = getter(self.ID, _preload_content=False)
-        try:
-            record = json.loads(response.data)
-        finally:
-            try:
-                response.close()
-            finally:
-                response.release_conn()
-        if (not isinstance(record, dict) or type(record.get("id")) is not int
-                or record["id"] != self.ID):
-            raise ValueError("The eLabFTW response did not identify the requested record")
-
+        record = _read_record_json(getter, self.ID)
         metadata = record.pop("metadata", None)
         model = api_client.deserialize(SimpleNamespace(data=json.dumps(record)), "Entity")
         data = model.to_dict()
@@ -481,6 +489,12 @@ class Experiment:
         from .attachment_browser import browse_files
 
         return browse_files(self, folder=folder)
+
+    def browse_relationships(self, folder: str | Path | None = None):
+        """Open this record's relationship diagram in the attachment browser."""
+        from .attachment_browser import browse_files
+
+        return browse_files(self, folder=folder, relationships=True)
 
     def add_step(self, text: str, *, checked: bool = False) -> Step:
         """Append a step, optionally check its box, and return that exact step."""
@@ -889,6 +903,14 @@ class Experiment:
                 extra_fields[name] = field
         metadata["extra_fields"] = extra_fields
         self.metadata = metadata
+
+    def link_graph(self, depth: int = 1) -> LinkGraph:
+        """Read the directed graph of visible record links, to the given hop depth."""
+        from .relationships import build_link_graph
+
+        if self.ID is None:
+            raise DeletedExperiment()
+        return build_link_graph(self.api, self.entity_type, self.ID, depth=depth)
 
     def _linked_ids(self, kind: str) -> set[int]:
         api = (

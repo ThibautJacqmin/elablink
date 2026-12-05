@@ -159,6 +159,30 @@ and is not deleted or automatically recreated. Inspect ``error.entity_id``
 and its current owner before retrying. Direct transfer requests rejected by
 the server propagate the API exception. There are no automatic retries.
 
+Explore linked records
+----------------------
+
+In v1.0.0rc1, ``link_graph()`` reads native eLabFTW links in both directions
+for an experiment or resource. This example prints the links around one record.
+
+.. code-block:: python
+
+   experiment = client.load_experiment(ID=123)
+   graph = experiment.link_graph()
+   for source, target in sorted(graph.edges):
+       print(source, graph.nodes[source], "→", target, graph.nodes[target])
+
+Each key combines the eLabFTW type (``"experiments"`` or ``"items"``) and
+the record ID. The default depth of one reads only the selected record.
+Use ``depth=2`` to also read its immediate neighbours. The graph contains
+the links visible to your account, including links between two records of
+the same type. A URL pasted into the main text is ordinary text for this
+purpose.
+
+With the optional desktop browser installed, ``experiment.browse_relationships()``
+opens the interactive diagram in a separate window. Resources have the same
+two methods. See :doc:`attachment_browser`.
+
 Attach a file
 -------------
 

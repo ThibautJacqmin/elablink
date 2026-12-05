@@ -1,6 +1,23 @@
 eLabLink release notes
 =====================
 
+1.0.0rc1 (release candidate)
+----------------------------
+
+* Install the Python wrapper on its own or add the experimental desktop
+  Attachment Browser. The same wheel supports both installations. The
+  Windows x64 setup ZIP installs the wrapper and browser together.
+* Select **Show record links** to see a record’s incoming and outgoing
+  eLabFTW links. Expand a linked experiment or resource to explore its
+  neighbours, or double-click it to open its attachments.
+* Use ``record.link_graph(depth=1)`` in scripts to read visible links and
+  ``record.browse_relationships()`` to open the diagram directly from Python
+  or Spyder. Both methods work for experiments and resources.
+* Apply the Windows directory-junction check to acquisition files and
+  source metadata on Python versions before 3.12. The Windows installer
+  also reliably selects its PowerShell modules when setting permissions on
+  a new configuration file.
+
 0.3.0a3 (prerelease)
 --------------------
 
