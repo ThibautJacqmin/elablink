@@ -30,27 +30,28 @@ What you can do in the browser
 Two views of the same experiment
 --------------------------------
 
-Click **Coffee grind comparison** in the left pane. Its four attachments
+Click **Optical resonance scan** in the left pane. Its four attachments
 appear in the middle. On the right, each arrow points from the experiment
 to a record it references.
 
 .. figure:: _static/attachment-browser.png
    :target: _static/attachment-browser.png
-   :alt: The browser shows a fictional coffee experiment on the left, its files in the middle, and its linked records on the right.
+   :alt: Optical resonance scan is selected on the left. Its four attachments appear in the middle and its three linked records on the right.
 
-   The fictional **Coffee grind comparison** experiment links to a **Brew timing**
-   experiment, a **Hand grinder**, and a **Kitchen scale**. Double-click the
-   grinder's card to browse that resource's attachments.
+   The fictional scan links to the **Detector response** experiment and the
+   **Optical resonator** and **Photodetector** resources. Double-click the
+   photodetector card to browse the files attached to that instrument.
 
-Click **grind-profile.svg** in the middle pane to see the figure in the
+Click **resonance-scan.svg** in the middle pane to see the figure in the
 same window. Click the experiment again to return to its link graph.
 
 .. figure:: _static/attachment-browser-svg.png
    :target: _static/attachment-browser-svg.png
-   :alt: The same experiment with grind-profile.svg selected and the SVG figure displayed in the right pane.
+   :alt: The SVG preview shows the optical signal path and a simulated Lorentzian peak plotted against frequency detuning.
 
-   The SVG compares three fictional grind sizes. Use **Zoom area** to inspect
-   a detail or **Fit** to see the whole figure.
+   The SVG shows the laser, resonator, and detector above a simulated
+   Lorentzian transmission peak. The marked half-maximum points are 2 MHz
+   apart. Use **Zoom area** to inspect the peak or **Fit** to see the whole figure.
 
 The guided setup installs the **Python wrapper + Attachment Browser**
 together. For the **Python wrapper only**, see :doc:`installation`.

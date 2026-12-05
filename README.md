@@ -26,7 +26,7 @@ After connecting, try this with the ID of an experiment you can read. It prints 
 ```python
 from elablink import Client
 
-experiment = Client().load_experiment(ID=101)
+experiment = Client().load_experiment(ID=301)
 print(experiment.title)
 for attachment in experiment.list_files():
     print(attachment["real_name"])
@@ -36,12 +36,12 @@ for attachment in experiment.list_files():
 
 Search for an experiment or resource on the left, or filter by category, status, and tags. Click a result to see its files in the middle and its linked records on the right. Click a file to preview it, or double-click a linked record to browse its attachments. [Illustrated browser guide](docs/attachment_browser.rst)
 
-![The Attachment Browser showing the files and linked records of a fictional coffee experiment](docs/_static/attachment-browser.png)
+![The fictional Optical resonance scan experiment with links to Detector response, Optical resonator, and Photodetector](docs/_static/attachment-browser.png)
 
 <details>
-<summary>See an SVG preview from the same fictional experiment</summary>
+<summary>Preview the simulated Lorentzian resonance as an SVG</summary>
 
-![The browser showing the selected grind-profile.svg attachment in the preview pane](docs/_static/attachment-browser-svg.png)
+![Selecting resonance-scan.svg displays an optical setup and a simulated Lorentzian peak versus laser frequency detuning](docs/_static/attachment-browser-svg.png)
 
 </details>
 

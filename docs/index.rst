@@ -26,16 +26,16 @@ covers searching, downloading, and uploading.
 
 .. figure:: _static/attachment-browser.png
    :target: _static/attachment-browser.png
-   :alt: A desktop browser displaying the files and linked records of a fictional coffee experiment.
+   :alt: A desktop browser displaying the files and linked records of a fictional optical resonance scan.
 
-   The link graph for a fictional coffee experiment. Click a card to
+   The link graph for a fictional optics experiment. Click a card to
    select a linked experiment or resource.
 
 .. figure:: _static/attachment-browser-svg.png
    :target: _static/attachment-browser-svg.png
-   :alt: The same fictional coffee experiment with its SVG attachment displayed.
+   :alt: The same optics experiment with a simulated Lorentzian resonance displayed in the SVG preview.
 
-   Select **grind-profile.svg** to preview the figure in the same window.
+   Select **resonance-scan.svg** to inspect the simulated spectrum in the same window.
 
 Using the Python wrapper
 ------------------------
