@@ -1,59 +1,6 @@
 eLabLink: a Python wrapper for eLabFTW
 ======================================
 
-.. container:: elablink-browser-previews
-
-   .. figure:: _static/attachment-browser.png
-      :name: browser-relationship-preview
-      :target: _static/attachment-browser.png
-      :alt: Attachment Browser showing the experiments and resources linked to a fictional optical resonance scan.
-
-      Explore linked experiments and resources.
-
-   .. figure:: _static/attachment-browser-svg.png
-      :name: browser-svg-preview
-      :target: _static/attachment-browser-svg.png
-      :alt: Attachment Browser previewing a simulated Lorentzian resonance saved as an SVG.
-
-      Preview an SVG spectrum alongside its files.
-
-Choose your installation
-------------------------
-
-The Python wrapper and the Attachment Browser are both stable in v1.0.0.
-
-* **Python wrapper only.** Use eLabFTW from scripts and
-  notebooks in your existing Python environment. See :doc:`installation`.
-* **Python wrapper + Attachment Browser.** Browse
-  experiments, resources and their files from a desktop window. One setup
-  installs both in a dedicated environment. See :doc:`attachment_browser`
-  for the Windows setup ZIP and the macOS/Linux setup archive.
-
-Using the Attachment Browser
-----------------------------
-
-Open the browser from your desktop to find a file or follow the history
-of a sample. Select an experiment or resource on the left to see its
-attachments and linked records. Click a file for a preview, or double-click
-a linked record to explore its files. The :doc:`attachment_browser` guide
-covers searching, downloading, and uploading.
-
-.. figure:: _static/attachment-browser.png
-   :target: _static/attachment-browser.png
-   :alt: A desktop browser displaying the files and linked records of a fictional optical resonance scan.
-
-   The link graph for a fictional optics experiment. Click a card to
-   select a linked experiment or resource.
-
-.. figure:: _static/attachment-browser-svg.png
-   :target: _static/attachment-browser-svg.png
-   :alt: The same optics experiment with a simulated Lorentzian resonance displayed in the SVG preview.
-
-   Select **resonance-scan.svg** to inspect the simulated spectrum in the same window.
-
-Using the Python wrapper
-------------------------
-
 .. container:: elablink-intro
 
    .. container:: elablink-intro-text
@@ -132,3 +79,27 @@ Previously saved data/code can also be retrieved from eLabFTW and reopened for f
    features
    api
    about
+
+Using the Attachment Browser
+----------------------------
+
+Open the browser from your desktop to find a file or follow the history
+of a sample. Select an experiment or resource on the left to see its
+attachments and linked records. Click a file for a preview, or double-click
+a linked record to explore its files. The :doc:`attachment_browser` guide
+covers searching, downloading, and uploading.
+
+.. figure:: _static/attachment-browser.png
+   :name: browser-relationship-preview
+   :target: _static/attachment-browser.png
+   :alt: A desktop browser displaying the files and linked records of a fictional optical resonance scan.
+
+   The link graph for a fictional optics experiment. Click a card to
+   select a linked experiment or resource.
+
+.. figure:: _static/attachment-browser-svg.png
+   :name: browser-svg-preview
+   :target: _static/attachment-browser-svg.png
+   :alt: The same optics experiment with a simulated Lorentzian resonance displayed in the SVG preview.
+
+   Select **resonance-scan.svg** to inspect the simulated spectrum in the same window.
