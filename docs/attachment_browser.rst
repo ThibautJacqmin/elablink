@@ -195,7 +195,8 @@ macOS and Linux guided setup
 
    * **macOS** — double-click **Install-eLabLink-Attachment-Browser.command**
      in Finder to start setup in Terminal.
-   * **Linux** — open a terminal in the extracted folder and run:
+   * **Linux**, or **macOS** if you prefer Terminal — open a terminal in
+     the extracted folder and run:
 
      .. code-block:: sh
 
@@ -287,8 +288,9 @@ If installation or launch fails
   location. Use the wheel for this prerelease, including the ``[browser]``
   suffix in the pip command. If pip cannot find a compatible Qt wheel,
   check your Python version, operating system and CPU architecture.
-* **A shortcut opens and disappears.** Run the first-launch command for your
-  platform from a terminal. On Windows, to see Python startup errors, run
+* **A shortcut opens and disappears.** On macOS or Linux, rerun the guided
+  setup from Terminal to see its environment checks and the launcher path.
+  For a manual Windows installation, run
   ``& "$browserDir\venv\Scripts\python.exe" -m elablink._attachment_browser_qt --config-path "$browserDir\elablink.conf"``
   in PowerShell, with ``$browserDir`` set as above. Check both paths and
   ensure the configuration is a plain-text ``.conf`` file.

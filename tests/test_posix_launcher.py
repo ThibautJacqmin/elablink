@@ -57,6 +57,8 @@ class PosixLauncherTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     launch.publish_shortcut(original, self.python, self.environment, self.config)
                 launch.publish_shortcut(target, self.python, self.environment, self.config)
+                if system == "linux":
+                    self.assertIn("Name=eLabLink Attachment Browser (2)", target.read_text().splitlines())
                 if system == "darwin":
                     original.rmdir()
                 else:
@@ -94,7 +96,7 @@ class PosixLauncherTests(unittest.TestCase):
         config = self.root / 'tests %f 100% "quoted" $cash `jobs` \\ experiment.conf'
         config.touch()
         recorder = self.root / "test entry.py"
-        interpreter = self.root / "test=python"
+        interpreter = self.root / 'private 20% "$env" `version` python'
         interpreter.symlink_to(sys.executable)
         recorder.write_text("import json, sys\nfrom pathlib import Path\n"
                             f"output = Path({str(output)!r})\n"

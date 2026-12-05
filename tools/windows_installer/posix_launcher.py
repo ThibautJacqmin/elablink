@@ -103,13 +103,14 @@ def publish_shortcut(target, python, env_dir, config):
                     target.rmdir()
                     raise
         else:
-            if "=" in args[0]:
-                # The desktop-entry specification forbids '=' in the executable token.
-                # Pass that path as an argument to a fixed POSIX shell command instead.
-                args = ["/bin/sh", "-c", 'exec "$0" "$@"', *args]
-            command = " ".join(_desktop_argument(a) for a in args)
+            # Desktop loaders check the executable before expanding %% and some
+            # prohibit '=' in its path. Keep the executable token constant and
+            # pass user paths as arguments, never as part of the shell program.
+            command = " ".join(_desktop_argument(a) for a in ["/bin/sh", "-c", 'exec "$0" "$@"', *args])
+            index = re.search(r"-([0-9]+)$", target.stem)
+            title = f"{_TITLE} ({index[1]})" if index else _TITLE
             staged_entry = staging / target.name
-            staged_entry.write_text("[Desktop Entry]\n" + marker + f"Type=Application\nName={_TITLE}\n"
+            staged_entry.write_text("[Desktop Entry]\n" + marker + f"Type=Application\nName={title}\n"
                                     f"Exec={command}\nTerminal=false\nCategories=Science;\n",
                                     encoding="utf-8", newline="\n")
             if _managed_config(target) is None:
