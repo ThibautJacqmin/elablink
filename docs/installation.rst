@@ -1,14 +1,17 @@
 Installation and configuration
 ==============================
 
-Choose how to install the stable eLabLink v1.0.0 Python wrapper.
-Both support Python 3.10 or newer.
+Choose one of the two eLabLink v1.0.0 installations. Both require Python 3.10 or newer.
 
-1. **Python wrapper only.** Follow the instructions below
-   to install the API for scripts and notebooks in your project environment.
-2. **Python wrapper + Attachment Browser.** Go
-   straight to :doc:`attachment_browser`. Its setup includes the wrapper,
-   Qt and PDF preview support in a dedicated environment.
+1. **Python wrapper only.** For scripts, Spyder, or notebooks, install the
+   wrapper in your project environment with the command below.
+   `Download the Python wheel (.whl) <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/elablink-1.0.0-py3-none-any.whl>`_.
+2. **Python wrapper + Attachment Browser.** Choose the installer for your
+   operating system. It installs both in a dedicated environment.
+   See the :doc:`attachment_browser` guide for setup instructions.
+
+   * `Download the Windows x64 installer (.zip) <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/eLabLink-Attachment-Browser-Setup-1.0.0-Windows-x64.zip>`_.
+   * `Download the macOS and Linux installer (.tar.gz) <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/eLabLink-Attachment-Browser-Setup-1.0.0-macOS-Linux.tar.gz>`_.
 
 Install the Python wrapper only
 -------------------------------
