@@ -90,6 +90,29 @@ jobs:
           python -m pip install "${wheel[0]}[browser]"
           python -m pip check
 
+      - name: Install and rerun the guided macOS or Linux setup
+        if: runner.os != 'Windows'
+        run: |
+          wheel=(dist/*.whl)
+          python tools/windows_installer/build_zip.py "${wheel[0]}" dist --platform posix
+          test_dir="$RUNNER_TEMP/Guided setup"
+          mkdir -p "$test_dir"
+          tar -xzf dist/*-macOS-Linux.tar.gz -C "$test_dir"
+          setup="$test_dir/eLabLink-Attachment-Browser-Setup/Install-eLabLink-Attachment-Browser.command"
+          config="$test_dir/existing lab.conf"
+          printf '%s\n' 'API_HOST_URL=https://example.invalid/api/v2' 'API_KEY=ci-fixture' > "$config"
+          chmod 600 "$config"
+          args=(--non-interactive --install-dir "$test_dir/install" --desktop-dir "$test_dir/launchers")
+          "$setup" "${args[@]}" --config-path "$config"
+          "$setup" "${args[@]}"
+          runtimes=("$test_dir"/install/envs/*/.elablink-ready)
+          test "${#runtimes[@]}" -eq 1
+          test -f "${runtimes[0]}"
+          case "$RUNNER_OS" in
+            macOS) /usr/bin/plutil -lint "$test_dir/launchers/eLabLink Attachment Browser.app/Contents/Info.plist" ;;
+            Linux) test -f "$test_dir/launchers/elablink-attachments.desktop" ;;
+          esac
+
       - name: Check the installed launcher and native single-click navigation
         run: |
           python -I -c "import shutil, subprocess; from PyQt6 import QtWidgets; import pypdfium2; subprocess.run([shutil.which('elablink-attachments'), '--help'], check=True, timeout=30)"
@@ -126,3 +149,11 @@ jobs:
           export PYTHONPATH="$(python -c "import os; from pathlib import Path; root = Path.cwd(); print(os.pathsep.join(map(str, [root, root / 'tests'])))")"
           python -c "import elablink, sys; from pathlib import Path; assert Path(elablink.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()), elablink.__file__"
           python -m pytest -q -rs -p no:cacheprovider tests
+
+      - name: Make the guided setup available to download
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eLabLink-browser-setup-macOS-Linux
+          path: dist/*-macOS-Linux.tar.gz
+          if-no-files-found: error

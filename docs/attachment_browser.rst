@@ -10,8 +10,7 @@ attachments. The browser has been
 exercised on Windows against a live eLabFTW server and with offline
 experiment and resource records on Ubuntu 24.04 under WSLg, using both
 Wayland and X11. The installed launcher and single-click navigation were
-also tested on a macOS runner using native Qt windows. The Finder launcher
-below still needs a manual check on a Mac.
+also tested on a macOS runner using native Qt windows.
 
 .. contents:: On this page
    :local:
@@ -25,7 +24,8 @@ Before installing
   in a dedicated environment. You can start on a computer that has never
   had eLabLink installed. The optional Labmate acquisition dependencies are
   a separate extra.
-* Windows x64 users can use the setup ZIP described below. For manual
+* Windows x64 users can use the setup ZIP described below. On macOS and Linux
+  follow `macOS and Linux guided setup`_. For manual
   installation on any platform, download the `v1.0.0rc2 browser wheel
   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/elablink-1.0.0rc2-py3-none-any.whl>`_. Save it in your
   **Downloads** folder. Windows, macOS and Linux use the same eLabLink wheel.
@@ -42,10 +42,9 @@ Before installing
 Your configuration file
 -----------------------
 
-The commands below create an ``eLabLink Browser`` folder in your home
-directory. Save a plain-text file named ``elablink.conf`` in that folder
-using the following format. Put your own server address and personal key
-after the equals signs.
+The guided installers create this file for you or reuse one you already
+have. For manual installation, save a plain-text file named
+``elablink.conf`` with your own server address and personal API key.
 
 .. code-block:: ini
 
@@ -182,102 +181,51 @@ shortcut that directly targets the launcher. `Windows Shell Links
 <https://learn.microsoft.com/en-us/windows/win32/shell/links>`_ describes
 the shortcut format.
 
-macOS and Linux installation and first launch
----------------------------------------------
+macOS and Linux guided setup
+----------------------------
 
-Open **Terminal** and install the release wheel with its ``browser`` extra.
-The commands below select the same Qt 6.12.1 runtime as the Windows setup
-ZIP. Its prebuilt wheels support macOS 14+ on Intel and Apple Silicon, and
-Linux with glibc 2.34+ on x86-64 or 2.39+ on ARM64. On Linux, your
-distribution may package ``venv`` separately (for example,
-``python3-venv`` on Debian and Ubuntu). See the
-`PyQt6 wheels <https://pypi.org/project/PyQt6/6.12.1/#files>`_ and
-`Qt runtime wheels <https://pypi.org/project/PyQt6-Qt6/6.12.1/#files>`_.
+1. Download the **macOS/Linux browser setup**. On the installer branch, open
+   a successful `installer build
+   <https://github.com/ThibautJacqmin/elablink/actions/workflows/browser-prerelease.yml?query=branch%3Aprerelease%2Fattachment-browser-posix-setup>`_
+   and select **eLabLink-browser-setup-macOS-Linux** under **Artifacts**.
+   GitHub requires sign-in for this download. Unzip the download, then
+   extract the ``-macOS-Linux.tar.gz`` archive inside it. If someone
+   shared the tar.gz with you directly, just extract that archive.
+2. Open the extracted **eLabLink-Attachment-Browser-Setup** folder.
 
-.. code-block:: sh
+   * **macOS** — double-click **Install-eLabLink-Attachment-Browser.command**
+     in Finder to start setup in Terminal.
+   * **Linux** — open a terminal in the extracted folder and run:
 
-   python3 --version
-   browser_dir="$HOME/eLabLink Browser"
-   python3 -m venv "$browser_dir/venv"
-   cd "$HOME/Downloads"
-   "$browser_dir/venv/bin/python" -m pip install "./elablink-1.0.0rc2-py3-none-any.whl[browser]" \
-       "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
-   "$browser_dir/venv/bin/python" -c "from PyQt6.QtCore import qVersion; print(qVersion())"
+     .. code-block:: sh
 
-Create the private config in a plain-text editor. For example, run these
-commands, paste the configuration shown above, and in ``nano`` press
-**Ctrl+O**, **Enter**, then **Ctrl+X**.
+        sh ./Install-eLabLink-Attachment-Browser.command
 
-.. code-block:: sh
+3. Follow the prompts to reuse an existing ``.conf`` or enter your eLabFTW
+   server address and personal API key. Setup installs the Python wrapper and
+   browser together in a private environment, verifies Qt and PDF support,
+   and creates the launcher.
 
-   touch "$browser_dir/elablink.conf"
-   chmod 600 "$browser_dir/elablink.conf"
-   nano "$browser_dir/elablink.conf"
+   * **macOS** — open **eLabLink Attachment Browser** from the **Applications**
+     folder in your home directory (``~/Applications``). You can drag the
+     app into the Dock.
+   * **Linux** — search for **eLabLink Attachment Browser** in your
+     applications menu.
 
-Test the exact command that the desktop launcher will run.
+Setup needs an internet connection and Python 3.10 or newer with ``venv``.
+On Debian or Ubuntu the latter is available as ``python3-venv``. The
+bundled setup pins Qt 6.12.1. Its binary wheels support macOS 14+ on
+Intel and Apple Silicon, and Linux with glibc 2.34+ on x86-64 or 2.39+
+on ARM64. See the `Qt runtime wheels
+<https://pypi.org/project/PyQt6-Qt6/6.12.1/#files>`_ for the supported
+platforms.
 
-.. code-block:: sh
-
-   "$HOME/eLabLink Browser/venv/bin/elablink-attachments" --config-path "$HOME/eLabLink Browser/elablink.conf"
-
-When your entries appear, single-click one to see its attachments.
-Close the window, then create the launcher for your desktop below.
-
-macOS Finder and Dock launcher
-------------------------------
-
-1. Open **Automator**. Choose **File → New → Application**.
-2. Search for **Run Shell Script**, drag that action into the workflow and
-   replace its default contents with the following line.
-
-   .. code-block:: sh
-
-      exec "$HOME/eLabLink Browser/venv/bin/elablink-attachments" --config-path "$HOME/eLabLink Browser/elablink.conf"
-
-3. Choose **File → Save**, name it **eLabLink Attachment Browser** and save it on
-   your Desktop. Double-click the application in Finder. You can also drag
-   it onto the applications side of your Dock.
-4. If the environment or config moves, open the saved application in
-   **Automator**, edit the two paths in **Run Shell Script**, then save.
-   For a second Mac, install its own environment and configuration first.
-   The ``$HOME`` paths in the action resolve to that Mac user's home folder.
-   See `Apple's Automator guide
-   <https://support.apple.com/guide/automator/aut4bb6b2b4f/mac>`_.
-
-Linux application menu launcher
--------------------------------
-
-For a desktop that supports freedesktop application entries, run this block
-in Terminal under your normal user account. The shell writes your actual
-home paths into the launcher. The quotes around both paths in ``Exec=``
-allow spaces in directory names.
-
-.. code-block:: sh
-
-   menu_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-   mkdir -p "$menu_dir"
-   cat > "$menu_dir/elablink-attachments.desktop" <<EOF
-   [Desktop Entry]
-   Type=Application
-   Name=eLabLink Attachment Browser
-   Comment=Browse eLabFTW experiment and resource files
-   Exec="$HOME/eLabLink Browser/venv/bin/elablink-attachments" --config-path "$HOME/eLabLink Browser/elablink.conf"
-   Terminal=false
-   Categories=Science;
-   EOF
-
-Open the applications menu, search for **eLabLink Attachment Browser**, and launch
-it. To change the config or move the environment, edit the generated
-``elablink-attachments.desktop`` in a plain-text editor. Use literal
-absolute paths in the saved ``Exec=`` line, such as
-``"/home/alex/eLabLink Browser/venv/bin/elablink-attachments"``.
-The desktop entry reader expects fully resolved executable paths.
-
-If your desktop supports icons on the desktop, you can also copy the
-``.desktop`` file there. Mark that copy executable in its file properties
-or with ``chmod +x``, then choose **Allow Launching** if your desktop offers
-that action. See the `freedesktop Exec specification
-<https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html>`_.
+New settings are saved privately under ``~/eLabLink Browser``. The
+launcher stores the configuration path. If you already have a
+``~/eLabLink Browser/elablink.conf`` from the manual setup, the
+installer offers to reuse it. To upgrade, extract the new archive and run
+the same installer. It offers the configuration from your managed launcher
+and verifies the environment before updating the launcher.
 
 Search and open a record
 ------------------------
