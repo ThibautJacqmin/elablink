@@ -4,12 +4,38 @@ eLabLink: a Python wrapper for eLabFTW
 Choose your installation
 ------------------------
 
-* **Python wrapper only (stable v0.2.0).** Use eLabFTW from scripts and
+eLabLink v1.0.0rc3 is a release candidate. Choose one installation.
+
+* **Python wrapper only.** Use eLabFTW from scripts and
   notebooks in your existing Python environment. See :doc:`installation`.
-* **Python wrapper + Attachment Browser (experimental v0.3.0a3).** Browse
+* **Python wrapper + experimental Attachment Browser.** Browse
   experiments, resources and their files from a desktop window. One setup
   installs both in a dedicated environment. See :doc:`attachment_browser`
-  for the Windows setup ZIP and the macOS and Linux instructions.
+  for the Windows setup ZIP and the macOS/Linux setup archive.
+
+The `stable Python wrapper v0.2.0 <https://github.com/ThibautJacqmin/elablink/releases/tag/v0.2.0>`_ is also available.
+
+Using the Attachment Browser
+----------------------------
+
+Open the browser from your desktop to find a file or follow the history
+of a sample. Select an experiment or resource on the left to see its
+attachments and linked records. Click a file for a preview, or double-click
+a linked record to explore its files. The :doc:`attachment_browser` guide
+covers searching, downloading, and uploading.
+
+.. figure:: _static/attachment-browser.png
+   :target: _static/attachment-browser.png
+   :alt: A desktop browser displaying the files and linked records of a fictional optical resonance scan.
+
+   The link graph for a fictional optics experiment. Click a card to
+   select a linked experiment or resource.
+
+.. figure:: _static/attachment-browser-svg.png
+   :target: _static/attachment-browser-svg.png
+   :alt: The same optics experiment with a simulated Lorentzian resonance displayed in the SVG preview.
+
+   Select **resonance-scan.svg** to inspect the simulated spectrum in the same window.
 
 Using the Python wrapper
 ------------------------

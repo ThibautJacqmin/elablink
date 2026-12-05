@@ -5,7 +5,7 @@ from pathlib import Path
 project = "eLabLink"
 author = "Thibaut Jacqmin"
 copyright = "2026, Thibaut Jacqmin"
-release = "0.3.0a3"
+release = "1.0.0rc3"
 
 extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx_rtd_theme"]
 autodoc_mock_imports = ["labmate"]

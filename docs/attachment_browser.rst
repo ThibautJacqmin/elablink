@@ -1,19 +1,66 @@
 Experimental attachment browser
 ===============================
 
-This guide installs the **Python wrapper + Attachment Browser** together.
-For the stable **Python wrapper only**, see :doc:`installation`.
+The Attachment Browser is a desktop window for finding files in your
+eLabFTW notebook. You can start with an experiment name, a sample, or an
+instrument, see which files belong to it, and follow a link to the next
+record. The browser is experimental in v1.0.0rc3.
 
-Use the desktop window to find experiments and resources and manage their files. It is **experimental** in eLabLink
-0.3.0a3 and has less testing than the core Python API. The browser has been
-exercised on Windows against a live eLabFTW server and with offline
-experiment and resource records on Ubuntu 24.04 under WSLg, using both
-Wayland and X11. The installed launcher and single-click navigation were
-also tested on a macOS runner using native Qt windows. The Finder launcher
-below still needs a manual check on a Mac.
+What you can do in the browser
+------------------------------
+
+* **Find a record.** Search experiments and resources by name. Filter by
+  your team's categories, statuses, and tags, then narrow the attachment
+  list by filename. See `Search and open a record`_.
+* **Explore relationships.** See incoming and outgoing links, expand a
+  linked record to follow its neighbours, or double-click it to browse its
+  files. See `Explore record links`_.
+* **Preview attachments.** Inspect images and SVG figures, page through
+  PDFs, search text or notebook cells, and browse the contents of ZIP
+  archives. See `Preview and open`_ for every supported format.
+* **Transfer files.** Upload files, download local copies, drag files in or
+  out, or save several attachments together as a ZIP. See `Manage files`_.
+* **Organize and share.** Rename, replace, or delete attachments when you
+  have write access. Copy a link to a record or attachment to share with
+  colleagues who can access it.
+* **Manage local copies.** Keep files in a working folder or use the
+  temporary cache. **Clear cache** shows the space in use and clears local
+  cached downloads while preserving server attachments. See `Working folder and cache`_.
+
+Two views of the same experiment
+--------------------------------
+
+Click **Optical resonance scan** in the left pane. Its seven attachments
+appear in the middle. On the right, each arrow points from the experiment
+to a record it references.
+
+.. figure:: _static/attachment-browser.png
+   :target: _static/attachment-browser.png
+   :alt: Optical resonance scan is selected on the left. The attachment list includes an HDF5 acquisition, a Python script, a notebook, and an SVG. Three linked records appear on the right.
+
+   The fictional scan links to the **Detector response** experiment and the
+   **Optical resonator** and **Photodetector** resources. Double-click the
+   photodetector card to browse the files attached to that instrument.
+
+The files in the middle pane cover several stages of the analysis.
+Select **fit-resonance.py** to read the fitting script, or **scan-analysis.ipynb**
+to read the notebook cells. Selecting **resonance-raw.h5** offers **Open in
+h5viewer** if you want to inspect the acquisition with the optional viewer.
+Click **resonance-scan.svg** to preview the figure in the same window.
+Click the experiment again to return to its link graph.
+
+.. figure:: _static/attachment-browser-svg.png
+   :target: _static/attachment-browser-svg.png
+   :alt: The SVG preview shows the optical signal path and a simulated Lorentzian peak plotted against frequency detuning.
+
+   The SVG shows the laser, resonator, and detector above a simulated
+   Lorentzian transmission peak. The marked half-maximum points are 2 MHz
+   apart. Use **Zoom area** to inspect the peak or **Fit** to see the whole figure.
+
+The guided setup installs the **Python wrapper + Attachment Browser**
+together. For the **Python wrapper only**, see :doc:`installation`.
 
 .. contents:: On this page
-   :local:
    :depth: 1
 
 Before installing
@@ -24,9 +71,10 @@ Before installing
   in a dedicated environment. You can start on a computer that has never
   had eLabLink installed. The optional Labmate acquisition dependencies are
   a separate extra.
-* Windows x64 users can use the setup ZIP described below. For manual
-  installation on any platform, download the `v0.3.0a3 browser wheel
-  <https://github.com/ThibautJacqmin/elablink/releases/download/v0.3.0a3/elablink-0.3.0a3-py3-none-any.whl>`_. Save it in your
+* Windows x64 users can use the setup ZIP described below. On macOS and Linux
+  follow `macOS and Linux guided setup`_. For manual
+  installation on any platform, download the `v1.0.0rc3 browser wheel
+  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl>`_. Save it in your
   **Downloads** folder. Windows, macOS and Linux use the same eLabLink wheel.
   During installation pip downloads the matching Qt and PDF libraries for
   your operating system, Python version and processor.
@@ -41,10 +89,9 @@ Before installing
 Your configuration file
 -----------------------
 
-The commands below create an ``eLabLink Browser`` folder in your home
-directory. Save a plain-text file named ``elablink.conf`` in that folder
-using the following format. Put your own server address and personal key
-after the equals signs.
+The guided installers create this file for you or reuse one you already
+have. For manual installation, save a plain-text file named
+``elablink.conf`` with your own server address and personal API key.
 
 .. code-block:: ini
 
@@ -66,7 +113,7 @@ Windows double-click installer
 ------------------------------
 
 1. Download the `Windows x64 setup ZIP
-   <https://github.com/ThibautJacqmin/elablink/releases/download/v0.3.0a3/eLabLink-Attachment-Browser-Setup-0.3.0a3-Windows-x64.zip>`_.
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-Windows-x64.zip>`_.
    The installer needs internet access and 64-bit Python 3.10
    or newer for Windows x64. It also supports Anaconda and Miniconda.
 2. In File Explorer, right-click the ZIP, choose **Extract All**, then
@@ -104,7 +151,7 @@ Windows manual installation and first launch
       $browserDir = Join-Path $HOME 'eLabLink Browser'
       py -3 -m venv "$browserDir\venv"
       Set-Location -LiteralPath "$HOME\Downloads"
-      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-0.3.0a3-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
+      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.0.0rc3-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
 
 2. Run ``notepad "$browserDir\elablink.conf"``. Paste the configuration
    above, fill in your values and save. If **Save As** opens, choose
@@ -181,102 +228,48 @@ shortcut that directly targets the launcher. `Windows Shell Links
 <https://learn.microsoft.com/en-us/windows/win32/shell/links>`_ describes
 the shortcut format.
 
-macOS and Linux installation and first launch
----------------------------------------------
+macOS and Linux guided setup
+----------------------------
 
-Open **Terminal** and install the release wheel with its ``browser`` extra.
-The commands below select the same Qt 6.12.1 runtime as the Windows setup
-ZIP. Its prebuilt wheels support macOS 14+ on Intel and Apple Silicon, and
-Linux with glibc 2.34+ on x86-64 or 2.39+ on ARM64. On Linux, your
-distribution may package ``venv`` separately (for example,
-``python3-venv`` on Debian and Ubuntu). See the
-`PyQt6 wheels <https://pypi.org/project/PyQt6/6.12.1/#files>`_ and
-`Qt runtime wheels <https://pypi.org/project/PyQt6-Qt6/6.12.1/#files>`_.
+1. Download the `macOS/Linux setup archive
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-macOS-Linux.tar.gz>`_
+   and extract the ``.tar.gz`` file.
+2. Open the extracted **eLabLink-Attachment-Browser-Setup** folder.
 
-.. code-block:: sh
+   * **macOS** — double-click **Install-eLabLink-Attachment-Browser.command**
+     in Finder to start setup in Terminal.
+   * **Linux**, or **macOS** if you prefer Terminal — open a terminal in
+     the extracted folder and run:
 
-   python3 --version
-   browser_dir="$HOME/eLabLink Browser"
-   python3 -m venv "$browser_dir/venv"
-   cd "$HOME/Downloads"
-   "$browser_dir/venv/bin/python" -m pip install "./elablink-0.3.0a3-py3-none-any.whl[browser]" \
-       "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
-   "$browser_dir/venv/bin/python" -c "from PyQt6.QtCore import qVersion; print(qVersion())"
+     .. code-block:: sh
 
-Create the private config in a plain-text editor. For example, run these
-commands, paste the configuration shown above, and in ``nano`` press
-**Ctrl+O**, **Enter**, then **Ctrl+X**.
+        sh ./Install-eLabLink-Attachment-Browser.command
 
-.. code-block:: sh
+3. Follow the prompts to reuse an existing ``.conf`` or enter your eLabFTW
+   server address and personal API key. Setup installs the Python wrapper and
+   browser together in a private environment, verifies Qt and PDF support,
+   and creates the launcher.
 
-   touch "$browser_dir/elablink.conf"
-   chmod 600 "$browser_dir/elablink.conf"
-   nano "$browser_dir/elablink.conf"
+   * **macOS** — open **eLabLink Attachment Browser** from the **Applications**
+     folder in your home directory (``~/Applications``). You can drag the
+     app into the Dock.
+   * **Linux** — search for **eLabLink Attachment Browser** in your
+     applications menu.
 
-Test the exact command that the desktop launcher will run.
+Setup needs an internet connection and Python 3.10 or newer with ``venv``.
+On Debian or Ubuntu the latter is available as ``python3-venv``. The
+bundled setup pins Qt 6.12.1. Its binary wheels support macOS 14+ on
+Intel and Apple Silicon, and Linux with glibc 2.34+ on x86-64 or 2.39+
+on ARM64. See the `Qt runtime wheels
+<https://pypi.org/project/PyQt6-Qt6/6.12.1/#files>`_ for the supported
+platforms.
 
-.. code-block:: sh
-
-   "$HOME/eLabLink Browser/venv/bin/elablink-attachments" --config-path "$HOME/eLabLink Browser/elablink.conf"
-
-When your entries appear, single-click one to see its attachments.
-Close the window, then create the launcher for your desktop below.
-
-macOS Finder and Dock launcher
-------------------------------
-
-1. Open **Automator**. Choose **File → New → Application**.
-2. Search for **Run Shell Script**, drag that action into the workflow and
-   replace its default contents with the following line.
-
-   .. code-block:: sh
-
-      exec "$HOME/eLabLink Browser/venv/bin/elablink-attachments" --config-path "$HOME/eLabLink Browser/elablink.conf"
-
-3. Choose **File → Save**, name it **eLabLink Attachment Browser** and save it on
-   your Desktop. Double-click the application in Finder. You can also drag
-   it onto the applications side of your Dock.
-4. If the environment or config moves, open the saved application in
-   **Automator**, edit the two paths in **Run Shell Script**, then save.
-   For a second Mac, install its own environment and configuration first.
-   The ``$HOME`` paths in the action resolve to that Mac user's home folder.
-   See `Apple's Automator guide
-   <https://support.apple.com/guide/automator/aut4bb6b2b4f/mac>`_.
-
-Linux application menu launcher
--------------------------------
-
-For a desktop that supports freedesktop application entries, run this block
-in Terminal under your normal user account. The shell writes your actual
-home paths into the launcher. The quotes around both paths in ``Exec=``
-allow spaces in directory names.
-
-.. code-block:: sh
-
-   menu_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-   mkdir -p "$menu_dir"
-   cat > "$menu_dir/elablink-attachments.desktop" <<EOF
-   [Desktop Entry]
-   Type=Application
-   Name=eLabLink Attachment Browser
-   Comment=Browse eLabFTW experiment and resource files
-   Exec="$HOME/eLabLink Browser/venv/bin/elablink-attachments" --config-path "$HOME/eLabLink Browser/elablink.conf"
-   Terminal=false
-   Categories=Science;
-   EOF
-
-Open the applications menu, search for **eLabLink Attachment Browser**, and launch
-it. To change the config or move the environment, edit the generated
-``elablink-attachments.desktop`` in a plain-text editor. Use literal
-absolute paths in the saved ``Exec=`` line, such as
-``"/home/alex/eLabLink Browser/venv/bin/elablink-attachments"``.
-The desktop entry reader expects fully resolved executable paths.
-
-If your desktop supports icons on the desktop, you can also copy the
-``.desktop`` file there. Mark that copy executable in its file properties
-or with ``chmod +x``, then choose **Allow Launching** if your desktop offers
-that action. See the `freedesktop Exec specification
-<https://specifications.freedesktop.org/desktop-entry/latest/exec-variables.html>`_.
+New settings are saved privately under ``~/eLabLink Browser``. The
+launcher stores the configuration path. If you already have a
+``~/eLabLink Browser/elablink.conf`` from the manual setup, the
+installer offers to reuse it. To upgrade, extract the new archive and run
+the same installer. It offers the configuration from your managed launcher
+and verifies the environment before updating the launcher.
 
 Search and open a record
 ------------------------
@@ -294,7 +287,7 @@ the team's category and status colours. Switch tabs or click the panel's
 refresh button to pick up team changes. The filename filter above the
 attachment list applies to the open record.
 
-From a project using the prerelease, you can also open a known record in
+From a project using this release candidate, you can open a known record in
 a separate browser window.
 
 .. code-block:: python
@@ -309,6 +302,28 @@ shortcut you can open an entry directly by appending two arguments to the
 launcher command, for example ``--entity-type experiments --entity-id 123``.
 Use ``--entity-type items`` for a resource.
 
+Explore record links
+--------------------
+
+Click an experiment or resource in the search results to see its links in
+the right-hand preview pane, even for records with no attachments. Click a
+file to preview it. To return to the diagram, click the same record again
+or use **Show record links** in the toolbar.
+
+Each arrow points from the record that holds the link
+to the record it references. A record linked in both directions appears
+once with arrows in both directions.
+
+Select a card, then click **Expand links** to load that record's neighbours.
+The drop-down above the diagram also selects a record by name and ID.
+Double-click a card or choose **Open attachments** to browse its files.
+Drag the divider to give the diagram more room, or use **Fit** to see it all.
+
+From Python or Spyder, call ``experiment.browse_relationships()`` or
+``resource.browse_relationships()`` to open directly in this view. A
+shortcut can also append ``--relationships`` to its record type and ID
+arguments, for example ``--entity-type items --entity-id 42 --relationships``.
+
 If installation or launch fails
 -------------------------------
 
@@ -316,8 +331,9 @@ If installation or launch fails
   location. Use the wheel for this prerelease, including the ``[browser]``
   suffix in the pip command. If pip cannot find a compatible Qt wheel,
   check your Python version, operating system and CPU architecture.
-* **A shortcut opens and disappears.** Run the first-launch command for your
-  platform from a terminal. On Windows, to see Python startup errors, run
+* **A shortcut opens and disappears.** On macOS or Linux, rerun the guided
+  setup from Terminal to see its environment checks and the launcher path.
+  For a manual Windows installation, run
   ``& "$browserDir\venv\Scripts\python.exe" -m elablink._attachment_browser_qt --config-path "$browserDir\elablink.conf"``
   in PowerShell, with ``$browserDir`` set as above. Check both paths and
   ensure the configuration is a plain-text ``.conf`` file.
@@ -388,23 +404,47 @@ and keeps local copies. Replacing attachments also asks for confirmation.
 Preview and open
 ----------------
 
-* **Images and PDFs:** preview PNG, JPG, BMP, SVG and other supported images.
-  **Left/Right** arrows browse images and PDFs; page buttons navigate a PDF.
-* **Text and code:** preview YAML, JSON, XML, CSV, TSV, TXT, Markdown and Python.
-  Notebooks show Markdown and code cells without executing them or displaying
-  saved outputs. Use **Ctrl+F** (macOS **Command+F**) to search preview text.
-* **ZIP files:** select an archive to browse its contents. **Extract to local
-  folder…** unpacks it without replacing existing files. Above the 20 MiB
-  automatic preview limit, use **Open** or double-click.
+Click a filename to preview it in the right pane. The browser supports
+the following inline previews.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 56
+
+   * - File extensions
+     - What you see
+   * - Images: ``.png``, ``.jpg``, ``.jpeg``, ``.bmp``, ``.gif``, ``.tif``, ``.tiff``, ``.webp``
+     - A still image, using the image readers available in Qt. For an animated or multipage image, the preview shows the first frame.
+   * - Vector graphics: ``.svg``
+     - The rendered figure, with the same zoom and pan controls as an image.
+   * - Documents: ``.pdf``
+     - One rendered page at a time. Use the page buttons to move through the document.
+   * - Text and code: ``.txt``, ``.md``, ``.py``, ``.yaml``, ``.yml``, ``.json``, ``.xml``
+     - Searchable source text, including the original Markdown or code.
+   * - Delimited data: ``.csv``, ``.tsv``
+     - Searchable text with the original commas or tabs.
+   * - Jupyter notebooks: ``.ipynb``
+     - The source of Markdown, code, and raw cells in a format-4 notebook. The preview omits saved outputs and does not execute cells.
+   * - Archives: ``.zip``
+     - A tree of filenames and folders. **Extract to local folder…** saves the contents to your computer.
+
+Automatic previews are limited to 20 MiB per attachment. Text previews show
+up to 256 KiB and 2,000 lines, with up to 4,000 characters per line.
+The notebook reader accepts files up to 8 MiB. Use **Ctrl+F** (macOS
+**Command+F**) to search text. For a larger SVG or ZIP, choose **Open**
+to render the figure or browse the archive.
 
 For figures, drag a rectangle with **Zoom area**, use the **+/− buttons**, or
 scroll the mouse wheel. **Pan** or the middle mouse button moves the image;
 **Fit** resets the view and **Escape** cancels a zoom rectangle.
 
-Double-click opens most files in a local application. ZIP and SVG files open
-inside the browser. GDS files open in KLayout if installed, and highlighted H5
-files use optional h5viewer (see below). Upload a file again to save local edits
-on eLabFTW. Large files have automatic preview limits.
+**Files that open in another application.** Select a lowercase ``.h5``
+file to see the **Open in h5viewer** button. GDS layouts (``.gds``) open
+in KLayout. Both viewers require a separate installation. **Open** uses
+the associated desktop application for presentations such as ``.pptx``,
+word-processing documents, and spreadsheets. For LaTeX source (``.tex``),
+use **Save as…** and open the file in your editor. Upload a file again to
+save local edits on eLabFTW.
 
 Working folder and cache
 ------------------------
