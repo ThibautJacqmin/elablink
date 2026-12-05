@@ -6,34 +6,56 @@ eLabFTW notebook. You can start with an experiment name, a sample, or an
 instrument, see which files belong to it, and follow a link to the next
 record. The browser is experimental in v1.0.0rc3.
 
+What you can do in the browser
+------------------------------
+
+* **Find a record.** Search experiments and resources by name. Filter by
+  your team's categories, statuses, and tags, then narrow the attachment
+  list by filename. See `Search and open a record`_.
+* **Explore relationships.** See incoming and outgoing links, expand a
+  linked record to follow its neighbours, or double-click it to browse its
+  files. See `Explore record links`_.
+* **Preview attachments.** Inspect images and SVG figures, page through
+  PDFs, search text or notebook cells, and browse the contents of ZIP
+  archives. See `Preview and open`_ for every supported format.
+* **Transfer files.** Upload files, download local copies, drag files in or
+  out, or save several attachments together as a ZIP. See `Manage files`_.
+* **Organize and share.** Rename, replace, or delete attachments when you
+  have write access. Copy a link to a record or attachment to share with
+  colleagues who can access it.
+* **Manage local copies.** Keep files in a working folder or use the
+  temporary cache. **Clear cache** shows the space in use and clears local
+  cached downloads while preserving server attachments. See `Working folder and cache`_.
+
+Two views of the same experiment
+--------------------------------
+
+Click **Coffee grind comparison** in the left pane. Its four attachments
+appear in the middle. On the right, each arrow points from the experiment
+to a record it references.
+
 .. figure:: _static/attachment-browser.png
    :target: _static/attachment-browser.png
    :alt: The browser shows a fictional coffee experiment on the left, its files in the middle, and its linked records on the right.
 
-   The fictional **Coffee grind comparison** experiment has four attachments.
-   Click **brew-notes.pdf** to read the notes, or double-click **Hand grinder**
-   to see the files attached to the grinder.
+   The fictional **Coffee grind comparison** experiment links to a **Brew timing**
+   experiment, a **Hand grinder**, and a **Kitchen scale**. Double-click the
+   grinder's card to browse that resource's attachments.
 
-**Find a record on the left.** Choose **Experiments** or **Resources**.
-Search by name or narrow the results with your team's categories, statuses,
-and tags. Click a result to see its attachments.
+Click **grind-profile.svg** in the middle pane to see the figure in the
+same window. Click the experiment again to return to its link graph.
 
-**Choose a file in the middle.** The list shows each attachment's name,
-size, and upload date. Click a file to preview it on the right. Use
-**Save as…** to keep a local copy, or **Upload** to attach a new file to
-the selected record if you have write access.
+.. figure:: _static/attachment-browser-svg.png
+   :target: _static/attachment-browser-svg.png
+   :alt: The same experiment with grind-profile.svg selected and the SVG figure displayed in the right pane.
 
-**Follow links on the right.** When you select a record, the diagram shows
-the experiments and resources linked to it. An arrow points to the record
-being referenced. Double-click a card to browse that record's files.
-When a file preview is open, click the record in the left pane again to
-bring back its diagram.
+   The SVG compares three fictional grind sizes. Use **Zoom area** to inspect
+   a detail or **Fit** to see the whole figure.
 
 The guided setup installs the **Python wrapper + Attachment Browser**
 together. For the **Python wrapper only**, see :doc:`installation`.
 
 .. contents:: On this page
-   :local:
    :depth: 1
 
 Before installing
@@ -377,23 +399,47 @@ and keeps local copies. Replacing attachments also asks for confirmation.
 Preview and open
 ----------------
 
-* **Images and PDFs:** preview PNG, JPG, BMP, SVG and other supported images.
-  **Left/Right** arrows browse images and PDFs; page buttons navigate a PDF.
-* **Text and code:** preview YAML, JSON, XML, CSV, TSV, TXT, Markdown and Python.
-  Notebooks show Markdown and code cells without executing them or displaying
-  saved outputs. Use **Ctrl+F** (macOS **Command+F**) to search preview text.
-* **ZIP files:** select an archive to browse its contents. **Extract to local
-  folder…** unpacks it without replacing existing files. Above the 20 MiB
-  automatic preview limit, use **Open** or double-click.
+Click a filename to preview it in the right pane. The browser supports
+the following inline previews.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 44 56
+
+   * - File extensions
+     - What you see
+   * - Images: ``.png``, ``.jpg``, ``.jpeg``, ``.bmp``, ``.gif``, ``.tif``, ``.tiff``, ``.webp``
+     - A still image, using the image readers available in Qt. For an animated or multipage image, the preview shows the first frame.
+   * - Vector graphics: ``.svg``
+     - The rendered figure, with the same zoom and pan controls as an image.
+   * - Documents: ``.pdf``
+     - One rendered page at a time. Use the page buttons to move through the document.
+   * - Text and code: ``.txt``, ``.md``, ``.py``, ``.yaml``, ``.yml``, ``.json``, ``.xml``
+     - Searchable source text, including the original Markdown or code.
+   * - Delimited data: ``.csv``, ``.tsv``
+     - Searchable text with the original commas or tabs.
+   * - Jupyter notebooks: ``.ipynb``
+     - The source of Markdown, code, and raw cells in a format-4 notebook. The preview omits saved outputs and does not execute cells.
+   * - Archives: ``.zip``
+     - A tree of filenames and folders. **Extract to local folder…** saves the contents to your computer.
+
+Automatic previews are limited to 20 MiB per attachment. Text previews show
+up to 256 KiB and 2,000 lines, with up to 4,000 characters per line.
+The notebook reader accepts files up to 8 MiB. Use **Ctrl+F** (macOS
+**Command+F**) to search text. For a larger SVG or ZIP, choose **Open**
+to render the figure or browse the archive.
 
 For figures, drag a rectangle with **Zoom area**, use the **+/− buttons**, or
 scroll the mouse wheel. **Pan** or the middle mouse button moves the image;
 **Fit** resets the view and **Escape** cancels a zoom rectangle.
 
-Double-click opens most files in a local application. ZIP and SVG files open
-inside the browser. GDS files open in KLayout if installed, and highlighted H5
-files use optional h5viewer (see below). Upload a file again to save local edits
-on eLabFTW. Large files have automatic preview limits.
+**Files that open in another application.** Select a lowercase ``.h5``
+file to see the **Open in h5viewer** button. GDS layouts (``.gds``) open
+in KLayout. Both viewers require a separate installation. **Open** uses
+the associated desktop application for presentations such as ``.pptx``,
+word-processing documents, and spreadsheets. For LaTeX source (``.tex``),
+use **Save as…** and open the file in your editor. Upload a file again to
+save local edits on eLabFTW.
 
 Working folder and cache
 ------------------------

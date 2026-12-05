@@ -38,6 +38,15 @@ Search for an experiment or resource on the left, or filter by category, status,
 
 ![The Attachment Browser showing the files and linked records of a fictional coffee experiment](docs/_static/attachment-browser.png)
 
+<details>
+<summary>See an SVG preview from the same fictional experiment</summary>
+
+![The browser showing the selected grind-profile.svg attachment in the preview pane](docs/_static/attachment-browser-svg.png)
+
+</details>
+
+[Supported preview formats](docs/attachment_browser.rst#preview-and-open)
+
 [Full documentation](https://elablink.readthedocs.io) · [Examples](examples) · [Labmate acquisition guide](docs/notebooks.rst) · [Release notes](CHANGELOG.rst)
 
 Maintained by Thibaut Jacqmin. [Credits](docs/about.rst) · [Citation](CITATION.cff) · [MIT licence](LICENSE)
