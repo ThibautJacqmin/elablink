@@ -1,6 +1,50 @@
 eLabLink release notes
 =====================
 
+1.0.0 (2026-12-05)
+------------------
+
+* The stable Python wrapper supports experiments and resources, including
+  their steps, metadata, attachments and native eLabFTW links. Use
+  ``record.link_graph()`` to follow incoming and outgoing links from Python.
+* The Attachment Browser is now stable. Its optional installation adds record search,
+  attachment previews and a graphical view of linked records. Guided
+  installers for Windows, macOS and Linux include the wrapper and browser.
+* The version reported by ``elablink.__version__`` now matches the wheel.
+
+1.0.0rc3 (release candidate)
+----------------------------
+
+* The new macOS and Linux installer sets up the Python wrapper and Attachment
+  Browser together. It can reuse your eLabFTW configuration or create a
+  private one, then adds a Finder app or Linux applications-menu entry.
+* The release includes the Python wheel, Windows x64 setup ZIP, and
+  macOS/Linux setup archive as direct downloads.
+
+1.0.0rc2 (release candidate)
+----------------------------
+
+* Click an experiment or resource in the browser search results to see its
+  relationship graph. Click an attachment to preview it, then click the
+  same record again to return to the graph.
+
+1.0.0rc1 (release candidate)
+----------------------------
+
+* Install the Python wrapper on its own or add the experimental desktop
+  Attachment Browser. The same wheel supports both installations. The
+  Windows x64 setup ZIP installs the wrapper and browser together.
+* Select **Show record links** to see a record’s incoming and outgoing
+  eLabFTW links. Expand a linked experiment or resource to explore its
+  neighbours, or double-click it to open its attachments.
+* Use ``record.link_graph(depth=1)`` in scripts to read visible links and
+  ``record.browse_relationships()`` to open the diagram directly from Python
+  or Spyder. Both methods work for experiments and resources.
+* Apply the Windows directory-junction check to acquisition files and
+  source metadata on Python versions before 3.12. The Windows installer
+  also reliably selects its PowerShell modules when setting permissions on
+  a new configuration file.
+
 0.3.0a3 (prerelease)
 --------------------
 

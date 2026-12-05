@@ -31,10 +31,13 @@ from ._attachment_archive import create_zip, extract_zip, list_zip
 from ._attachment_preview_qt import IMAGE_PREVIEW_SUFFIXES, PREVIEW_SUFFIXES, PreviewPanel, load_preview
 from ._attachment_record_picker_qt import RecordPicker
 from ._attachment_store import AttachmentStore, attachment_cache_info, clear_attachment_cache
+from ._relationship_graph_qt import RelationshipPanel
 from .attachment_browser import open_h5viewer, open_klayout
 from ._paths import checked_working_folder
+from .client import Client
 from .config import resolve_browser_folder, resolve_config_path
 from .exceptions import safe_error_message
+from .relationships import build_link_graph
 
 
 _TEXT_PREVIEWS = {
@@ -70,6 +73,9 @@ _TOOLBAR_SYMBOLS = {
     "attachment_link": '<path d="m10 14 4-4m-5 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0'
                        'm0 10a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-1 1"/>',
     "record_link": '<path d="M10 21H5V3h10l4 4v4M14 3v5h5m-6 7h8m-3-3 3 3-3 3M8 8h3M8 12h2"/>',
+    "relationships": '<path d="m6 11 11-5M6 13l11 5"/>'
+                     '<circle cx="4.5" cy="12" r="2.5"/><circle cx="19" cy="5" r="2.5"/>'
+                     '<circle cx="19" cy="19" r="2.5"/>',
     "find": '<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 6 6"/>',
     "cache": '<rect x="3" y="4" width="18" height="16" rx="2"/>'
              '<path d="M3 15h18m-5 3h2M8 9h8m-4-3v6m-3-3 3 3 3-3"/>',
@@ -85,9 +91,10 @@ _TOOLBAR_SYMBOLS = {
 
 def _toolbar_icon(symbol, palette):
     """Use native platform icons, with built-in fallbacks for other Qt backends."""
-    icon = QIcon.fromTheme(_TOOLBAR_THEME_ICONS[symbol])
-    if not icon.isNull():
-        return icon
+    if symbol in _TOOLBAR_THEME_ICONS:
+        icon = QIcon.fromTheme(_TOOLBAR_THEME_ICONS[symbol])
+        if not icon.isNull():
+            return icon
     if symbol in _TOOLBAR_STANDARD_ICONS:
         return QApplication.style().standardIcon(_TOOLBAR_STANDARD_ICONS[symbol])
     color = palette.color(QPalette.ColorRole.ButtonText).name()
@@ -171,6 +178,29 @@ class _StoreWorker(QObject):
     def set_store_factory(self, factory):
         self.factory = factory
         self.store = None
+
+
+class _RelationshipWorker(QObject):
+    finished = pyqtSignal(object, object, object, str)
+
+    def __init__(self, config_path):
+        super().__init__()
+        self.config_path = config_path
+        self.client = None
+
+    @pyqtSlot(object, object)
+    def read(self, record, cancel):
+        if cancel.is_set():
+            return
+        graph, message = None, ""
+        try:
+            if self.client is None:
+                self.client = Client(self.config_path)
+            graph = build_link_graph(self.client, *record, depth=1)
+        except Exception as error:
+            message = safe_error_message(error)
+        if not cancel.is_set():
+            self.finished.emit(record, cancel, graph, message)
 
 
 class _Worker(_StoreWorker):
@@ -393,15 +423,16 @@ class _FileTable(QTreeWidget):
 
 
 class AttachmentBrowser(QMainWindow):
-    """An attachment window whose single worker owns all server requests."""
+    """An attachment window with independent transfer, preview and record readers."""
 
     requested = pyqtSignal(object)
     preview_requested = pyqtSignal(object)
+    relationships_requested = pyqtSignal(object, object)
     store_changed = pyqtSignal(object)
     cache_size_requested = pyqtSignal(object)
 
     def __init__(self, config_path, entity_type=None, entity_id=None, cache_directory=None,
-                 *, folder=None, store_factory=None, preview_store_factory=None):
+                 *, folder=None, store_factory=None, preview_store_factory=None, relationships=False):
         super().__init__()
         self.setWindowTitle("eLabLink — Attachments")
         self.resize(1240, 680)
@@ -431,6 +462,9 @@ class AttachmentBrowser(QMainWindow):
         self._cache_scan_again = False
         self._cache_scan_cancel = threading.Event()
         self._record = (entity_type, entity_id) if entity_id is not None else None
+        self._relationship_thread = None
+        self._relationship_cancel = threading.Event()
+        self._requested_neighbors = set()
         self._next_record = None
         self._record_label = self._format_record_label(*self._record) if self._record else "Select an experiment or resource"
 
@@ -476,6 +510,10 @@ class AttachmentBrowser(QMainWindow):
         self.preview.h5_open_requested.connect(self.open_h5_preview)
         self.preview_stack = QStackedWidget(self)
         self.preview_stack.addWidget(self.preview)
+        self.relationship_panel = RelationshipPanel(self)
+        self.relationship_panel.expand_requested.connect(self._request_neighbors)
+        self.relationship_panel.open_requested.connect(self._open_graph_record)
+        self.preview_stack.addWidget(self.relationship_panel)
         self.shortcuts_panel = QWidget(self)
         shortcuts_layout = QVBoxLayout(self.shortcuts_panel)
         shortcuts_title = QLabel("Keyboard shortcuts")
@@ -526,6 +564,8 @@ class AttachmentBrowser(QMainWindow):
         self.addToolBar(toolbar)
         self.refresh_action = self._action(toolbar, "Refresh", self.refresh,
                                            "refresh", "F5")
+        self.relationship_action = self._action(toolbar, "Show record links", self.show_relationships, "relationships")
+        self.relationship_action.setToolTip("Show record links for the selected experiment or resource")
         self.upload_action = self._action(toolbar, "Upload", self.choose_upload,
                                           "upload", "Ctrl+U")
         self.download_action = self._action(toolbar, "Save as…", self.save_selected,
@@ -625,6 +665,8 @@ class AttachmentBrowser(QMainWindow):
         self._update_actions()
         if self._record:
             QTimer.singleShot(0, self.refresh)
+            if relationships:
+                QTimer.singleShot(0, self.show_relationships)
 
     @staticmethod
     def _format_record_label(entity_type, entity_id):
@@ -635,26 +677,33 @@ class AttachmentBrowser(QMainWindow):
                        self._cache_directory, folder=self._folder)
 
     @pyqtSlot(str, int)
-    def open_record(self, entity_type, entity_id):
+    def open_record(self, entity_type, entity_id, *, relationships=True):
         record = (entity_type, entity_id)
         if self._close_requested:
             return
         if self._next_record is not None or (self._pending and self._pending["intent"] == "list"):
             # Clicks can arrive faster than a read. Keep the last choice.
-            self._next_record = record
-            return
+            self._next_record = (record, relationships)
+            if record != self._record:
+                return
         if record == self._record:
+            if relationships:
+                self.show_relationships()
+            else:
+                self._show_file_panel()
+                self._update_actions()
             return
         if self.busy or self._preview_paused or self._drag_wait is not None:
             self.statusBar().showMessage("Finish the current operation before opening another record.")
             return
         # A pending preview can still write to the cache. Drain it before switching
         # both workers, so files and operations always belong to the displayed record.
-        self._next_record = record
+        self._next_record = (record, relationships)
         self._pause_preview(self._switch_record)
 
     def _switch_record(self):
-        record, self._next_record = self._next_record, None
+        record, relationships = self._next_record
+        self._next_record = None
         if record == self._record:
             self._resume_preview()
             return
@@ -678,6 +727,8 @@ class AttachmentBrowser(QMainWindow):
         self.preview.show_message("Select a file to preview.")
         self._resume_preview(reload=False)
         self.refresh()
+        if relationships:
+            self.show_relationships()
 
     def _action(self, toolbar, text, slot, icon=None, shortcut=None):
         action = QAction(text, self)
@@ -725,6 +776,47 @@ class AttachmentBrowser(QMainWindow):
             self.shortcuts_action.setChecked(True)
         self._update_actions()
 
+    def show_relationships(self):
+        if self._record is None or self._close_requested:
+            return
+        if self._relationship_thread is None:
+            self._relationship_thread = QThread(self)
+            self._relationship_worker = _RelationshipWorker(self._config_path)
+            self._relationship_worker.moveToThread(self._relationship_thread)
+            self.relationships_requested.connect(self._relationship_worker.read, Qt.ConnectionType.QueuedConnection)
+            self._relationship_worker.finished.connect(self._neighbors_ready)
+            self._relationship_thread.finished.connect(self._relationship_worker.deleteLater)
+            self._relationship_thread.finished.connect(self._thread_stopped)
+            self._relationship_thread.start()
+            self.relationship_panel.reset(*self._record)
+        self.preview_stack.setCurrentWidget(self.relationship_panel)
+        self.shortcuts_action.setChecked(False)
+        self._request_neighbors(*self._record)
+        self._update_actions()
+
+    @pyqtSlot(str, int)
+    def _request_neighbors(self, entity_type, entity_id):
+        record = (entity_type, entity_id)
+        if self._close_requested or record in self._requested_neighbors:
+            return
+        self._requested_neighbors.add(record)
+        self.relationship_panel.set_loading(*record)
+        self.relationships_requested.emit(record, self._relationship_cancel)
+
+    @pyqtSlot(object, object, object, str)
+    def _neighbors_ready(self, record, cancel, graph, message):
+        if cancel is not self._relationship_cancel or self._close_requested:
+            return
+        if graph is None:
+            self._requested_neighbors.discard(record)
+            self.relationship_panel.set_error(*record, message)
+        else:
+            self.relationship_panel.add_graph(graph)
+
+    @pyqtSlot(str, int)
+    def _open_graph_record(self, entity_type, entity_id):
+        self.open_record(entity_type, entity_id, relationships=False)
+
     def _show_file_panel(self):
         self.preview_stack.setCurrentWidget(self.archive_panel if self._archive_path is not None else self.preview)
         self.shortcuts_action.setChecked(False)
@@ -739,7 +831,7 @@ class AttachmentBrowser(QMainWindow):
         self.clear_cache_button.setEnabled(idle and self._cache_files > 0)
         active = bool(self._record) and idle
         for action in (self.refresh_action, self.upload_action, self.paste_action,
-                       self.record_link_action, self.cache_action, self.choose_folder_action):
+                       self.record_link_action, self.relationship_action, self.cache_action, self.choose_folder_action):
             action.setEnabled(active)
         for action in (self.download_action, self.open_action, self.copy_action,
                        self.delete_action, self.zip_action, self.attachment_link_action):
@@ -761,7 +853,7 @@ class AttachmentBrowser(QMainWindow):
             item = self.table.topLevelItem(index)
             item.setHidden(query not in item.text(0).casefold())
         self._update_actions()
-        self._selection_preview(keep_shortcuts=True)
+        self._selection_preview(keep_panel=True)
 
     def _show_rows(self, rows):
         selected = {row["id"] for row in self.selected_rows()}
@@ -791,14 +883,14 @@ class AttachmentBrowser(QMainWindow):
         self._showing_rows = False
         self._filter(self.search.text())
 
-    def _selection_preview(self, *args, keep_shortcuts=False):
+    def _selection_preview(self, *args, keep_panel=False):
         if self._showing_rows or self._close_requested:
             return
         selected = [item for item in self.table.selectedItems() if not item.isHidden()]
         current = self.table.currentItem()
         item = current if current in selected else next(iter(selected), None)
         row = dict(item.data(0, Qt.ItemDataRole.UserRole)) if item and not item.isHidden() else None
-        show = not (keep_shortcuts and self.preview_stack.currentWidget() is self.shortcuts_panel)
+        show = not (keep_panel and self.preview_stack.currentWidget() in (self.shortcuts_panel, self.relationship_panel))
         self._request_preview(row, show=show)
 
     def _request_preview(self, row, page=0, *, show=True):
@@ -904,7 +996,7 @@ class AttachmentBrowser(QMainWindow):
         self._preview_paused = False
         self._preview_target = None
         if reload:
-            self._selection_preview(keep_shortcuts=True)
+            self._selection_preview(keep_panel=True)
         self._update_actions()
 
     def _show_folder(self):
@@ -976,7 +1068,7 @@ class AttachmentBrowser(QMainWindow):
             if not entry["is_dir"]:
                 parent.setText(1, _size_text(entry["size"]))
         self.archive_tree.expandToDepth(0)
-        if self.preview_stack.currentWidget() is not self.shortcuts_panel:
+        if self.preview_stack.currentWidget() not in (self.shortcuts_panel, self.relationship_panel):
             self.preview_stack.setCurrentWidget(self.archive_panel)
         self._update_actions()
 
@@ -1010,6 +1102,13 @@ class AttachmentBrowser(QMainWindow):
                              "cancel": self._cancel})
 
     def refresh(self):
+        if self._relationship_thread is not None and not self.busy and not self._close_requested:
+            self._relationship_cancel.set()
+            self._relationship_cancel = threading.Event()
+            self._requested_neighbors.clear()
+            self.relationship_panel.reset(*self._record)
+            if self.preview_stack.currentWidget() is self.relationship_panel:
+                self._request_neighbors(*self._record)
         self._preview_cancel.set()
         self._preview_generation += 1
         self._preview_target = None
@@ -1040,9 +1139,10 @@ class AttachmentBrowser(QMainWindow):
                 pending["operation"] == "clear_all_cache" and "error" in result):
             self._refresh_cache_size()
         if pending["intent"] == "list" and self._next_record is not None:
-            record, self._next_record = self._next_record, None
+            record, relationships = self._next_record
+            self._next_record = None
             if record != self._record:
-                self.open_record(*record)
+                self.open_record(*record, relationships=relationships)
                 return
         if "rows" in result:
             self._show_rows(result["rows"])
@@ -1409,7 +1509,7 @@ class AttachmentBrowser(QMainWindow):
     def closeEvent(self, event):
         if self._drag_wait is not None:
             self._drag_wait.abort()
-        if not self._thread.isRunning() and not self._preview_thread.isRunning():
+        if self._workers_stopped():
             event.accept()
             return
         event.ignore()
@@ -1437,10 +1537,17 @@ class AttachmentBrowser(QMainWindow):
             self._preview_timer.stop()
             self._preview_cancel.set()
             self._preview_thread.quit()
+            self._relationship_cancel.set()
+            if self._relationship_thread is not None:
+                self._relationship_thread.quit()
+
+    def _workers_stopped(self):
+        return not any(thread is not None and thread.isRunning()
+                       for thread in (self._thread, self._preview_thread, self._relationship_thread))
 
     @pyqtSlot()
     def _thread_stopped(self):
-        if self._close_requested and not self._thread.isRunning() and not self._preview_thread.isRunning():
+        if self._close_requested and self._workers_stopped():
             self.close()
 
 
@@ -1449,11 +1556,14 @@ def main(argv=None):
     parser.add_argument("--config-path")
     parser.add_argument("--entity-type", choices=("experiments", "items"))
     parser.add_argument("--entity-id", type=int)
+    parser.add_argument("--relationships", action="store_true", help="Show the selected record's links on startup")
     parser.add_argument("--cache-directory")
     parser.add_argument("--folder")
     arguments = parser.parse_args(argv)
     if (arguments.entity_type is None) != (arguments.entity_id is None):
         parser.error("--entity-type and --entity-id must be provided together")
+    if arguments.relationships and arguments.entity_id is None:
+        parser.error("--relationships requires --entity-type and --entity-id")
     if arguments.entity_id is not None and arguments.entity_id < 1:
         parser.error("--entity-id must be a positive integer")
     application = QApplication.instance() or QApplication(sys.argv[:1])
@@ -1465,7 +1575,7 @@ def main(argv=None):
         QMessageBox.warning(None, "Unable to open eLabLink", str(error))
         return 1
     window = AttachmentBrowser(config_path, arguments.entity_type, arguments.entity_id,
-                               arguments.cache_directory, folder=folder)
+                               arguments.cache_directory, folder=folder, relationships=arguments.relationships)
     window.show()
     return application.exec()
 

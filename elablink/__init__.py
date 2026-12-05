@@ -5,11 +5,13 @@
 
 from typing import TYPE_CHECKING
 
+from ._version import __version__
 from .async_bridge import AsyncBridge
 from .async_experiment import AsyncExperiment
 from .bridge import Bridge
 from .client import Client
 from .experiment import Experiment
+from .relationships import LinkGraph, build_link_graph
 from .resource import Resource
 from .step import Step
 from .exceptions import (
@@ -33,8 +35,10 @@ __all__ = [
     "Bridge",
     "Client",
     "Experiment",
+    "LinkGraph",
     "Resource",
     "Step",
+    "build_link_graph",
     "AmbiguousTitle",
     "DeletedExperiment",
     "DuplicateTitle",
@@ -47,9 +51,6 @@ __all__ = [
     "InvalidTitle",
     "OwnershipTransferError",
 ]
-
-__version__ = "0.3.0a3"
-
 
 if TYPE_CHECKING:
     from .acquisition_analysis_manager import AcquisitionAnalysisManager

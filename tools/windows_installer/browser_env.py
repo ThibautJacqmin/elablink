@@ -1,4 +1,4 @@
-"""Install and verify an isolated Windows eLabLink browser before a shortcut switches to it."""
+"""Install and verify a private eLabLink browser before switching its desktop launcher."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import tempfile
 
 
 QT_VERSION = "6.12.1"
-_LAUNCHER_NAME = "elablink-browser.pyw"
+_LAUNCHER_NAME = "elablink-browser.pyw" if sys.platform == "win32" else "elablink-browser.py"
 _READY = ".elablink-ready"
 
 
@@ -59,12 +59,14 @@ else:
 
 
 def launcher_args(env_dir: Path, config_path: Path) -> list[str]:
-    """Arguments for a shortcut targeting this private environment's pythonw.exe."""
+    """Arguments for a desktop launcher targeting the private Python interpreter."""
     return ["-I", str(env_dir / _LAUNCHER_NAME), "--config-path", str(config_path)]
 
 
 def _conda_executable() -> Path | None:
-    """Determine the bootstrap interpreter's type, independently of shell activation."""
+    """Locate Conda for Windows DLL handling. On macOS and Linux use a standard venv."""
+    if sys.platform != "win32":
+        return None
     base = Path(sys.base_prefix)
     if not (base / "conda-meta").is_dir():
         return None
@@ -81,6 +83,8 @@ def _conda_executable() -> Path | None:
 
 
 def _python(env_dir: Path, is_conda: bool, *, windowed: bool = False) -> Path:
+    if sys.platform != "win32":
+        return env_dir / "bin" / "python"
     base = env_dir if is_conda else env_dir / "Scripts"
     return base / ("pythonw.exe" if windowed else "python.exe")
 
@@ -104,7 +108,7 @@ def _build_environment(env_dir: Path, wheel: Path, conda_exe: Path | None) -> No
 
 
 def _verify_environment(env_dir: Path, version: str, is_conda: bool) -> None:
-    """Probe the actual runtime using the same bootstrap as an Explorer shortcut."""
+    """Probe the actual runtime using the same bootstrap as the desktop launcher."""
     if not _python(env_dir, is_conda, windowed=True).is_file():
         raise FileNotFoundError("The private Python GUI launcher is missing.")
     launcher = env_dir / _LAUNCHER_NAME
@@ -115,7 +119,7 @@ def _verify_environment(env_dir: Path, version: str, is_conda: bool) -> None:
 
 
 def prepare_environment(install_root: Path, wheel: Path) -> tuple[Path, Path, bool]:
-    """Return a verified (pythonw.exe, environment directory, is_conda) tuple.
+    """Return the verified GUI interpreter, its environment directory and Conda flag.
 
     Each build uses a new directory. Construction and health checks never modify
     an older install, even if it is still running or two installers overlap.

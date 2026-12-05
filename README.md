@@ -6,18 +6,18 @@ Use Python to work with eLabFTW experiments and resources, or browse their attac
 
 ## Choose your installation
 
-Both options below use eLabLink **1.0.0rc3** (release candidate) and require Python 3.10 or newer.
+The Python wrapper and the Attachment Browser are both stable in **eLabLink 1.0.0**. Both installation options require Python 3.10 or newer.
 
-1. **Python wrapper only** — for scripts, Spyder, or Jupyter. Run this in the Python environment you use for your work, then configure your eLabFTW server address and API key. [Download the Python wheel](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl) · [Connection guide](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc3/docs/installation.rst#create-your-configuration)
+1. **Python wrapper only** — for scripts, Spyder, or Jupyter. Run this in the Python environment you use for your work, then configure your eLabFTW server address and API key. [Download the Python wheel](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/elablink-1.0.0-py3-none-any.whl) · [Connection guide](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0/docs/installation.rst#create-your-configuration)
 
    ```console
-   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl"
+   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/elablink-1.0.0-py3-none-any.whl"
    ```
 
-2. **Python wrapper + Attachment Browser** — for searching records, following links, and previewing files in the experimental desktop browser. Browser setup installs both in its own Python environment.
+2. **Python wrapper + Attachment Browser** — for searching records, following links, and previewing files in a desktop window. Browser setup installs both in its own Python environment.
 
-   - On **Windows x64**, download and extract the setup ZIP, then double-click `Install-eLabLink-Attachment-Browser.cmd`. Setup uses 64-bit Python and can reuse your eLabFTW configuration or prompt for your server address and API key. [Download the Windows setup ZIP](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-Windows-x64.zip)
-   - On **macOS or Linux**, extract the setup archive and run the included installer. It reuses or creates your configuration and adds the browser to Finder or your Linux applications menu. [Download the macOS/Linux setup archive](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-macOS-Linux.tar.gz) · [Setup guide](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc3/docs/attachment_browser.rst#macos-and-linux-guided-setup)
+   - On **Windows x64**, download and extract the setup ZIP, then double-click `Install-eLabLink-Attachment-Browser.cmd`. Setup uses 64-bit Python and can reuse your eLabFTW configuration or prompt for your server address and API key. [Download the Windows setup ZIP](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/eLabLink-Attachment-Browser-Setup-1.0.0-Windows-x64.zip)
+   - On **macOS or Linux**, extract the setup archive and run the included installer. It reuses or creates your configuration and adds the browser to Finder or your Linux applications menu. [Download the macOS/Linux setup archive](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/eLabLink-Attachment-Browser-Setup-1.0.0-macOS-Linux.tar.gz) · [Setup guide](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0/docs/attachment_browser.rst#macos-and-linux-guided-setup)
 
 ## Try it in Python
 
@@ -34,7 +34,7 @@ for attachment in experiment.list_files():
 
 ## In the Attachment Browser
 
-Search for an experiment or resource on the left, or filter by category, status, and tags. Click a result to see its files in the middle and its linked records on the right. Click a file to preview it, or double-click a linked record to browse its attachments. [Illustrated browser guide](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc3/docs/attachment_browser.rst)
+Search for an experiment or resource on the left, or filter by category, status, and tags. Click a result to see its files in the middle and its linked records on the right. Click a file to preview it, or double-click a linked record to browse its attachments. [Illustrated browser guide](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0/docs/attachment_browser.rst)
 
 ![The fictional Optical resonance scan experiment with links to Detector response, Optical resonator, and Photodetector](docs/_static/attachment-browser.png)
 
@@ -45,8 +45,8 @@ Search for an experiment or resource on the left, or filter by category, status,
 
 </details>
 
-[Supported preview formats](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc3/docs/attachment_browser.rst#preview-and-open)
+[Supported preview formats](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0/docs/attachment_browser.rst#preview-and-open)
 
-[Full documentation](https://elablink.readthedocs.io) · [Examples](examples) · [Labmate acquisition guide](docs/notebooks.rst) · [Release notes](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc3/CHANGELOG.rst)
+[Full documentation](https://elablink.readthedocs.io) · [Examples](examples) · [Labmate acquisition guide](docs/notebooks.rst) · [Release notes](https://github.com/ThibautJacqmin/elablink/blob/v1.0.0/CHANGELOG.rst)
 
 Maintained by Thibaut Jacqmin. [Credits](docs/about.rst) · [Citation](CITATION.cff) · [MIT licence](LICENSE)

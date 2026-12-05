@@ -1,4 +1,5 @@
 from pathlib import Path
+from runpy import run_path
 
 from setuptools import find_packages, setup
 
@@ -7,8 +8,8 @@ README = (BASE_DIR / "README.md").read_text(encoding="utf-8")
 
 setup(
     name="elablink",
-    version="0.3.0a3",
-    description="Python helpers for eLabFTW and asynchronous Labmate acquisition uploads",
+    version=run_path(str(BASE_DIR / "elablink" / "_version.py"))["__version__"],
+    description="Python helpers for eLabFTW, Labmate acquisition uploads, and a desktop attachment browser",
     long_description=README,
     long_description_content_type="text/markdown",
     author="Thibaut Jacqmin",

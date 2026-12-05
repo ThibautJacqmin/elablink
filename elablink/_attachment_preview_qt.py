@@ -53,7 +53,7 @@ def _read_pdf(path, page_number, max_size):
         import pypdfium2.raw as pdfium_raw
     except ImportError as error:
         raise ImportError(
-            "PDF previews require pypdfium2. Install this eLabLink prerelease "
+            "PDF previews require pypdfium2. Install eLabLink "
             "with its elablink[browser] extra in this Python environment."
         ) from error
     document = pdfium.PdfDocument(str(path))

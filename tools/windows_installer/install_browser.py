@@ -1,4 +1,4 @@
-"""Interactive Windows setup for the eLabLink attachment browser (standard library only)."""
+"""Set up the eLabLink wrapper, attachment browser, and per-user launcher."""
 
 import argparse
 import getpass
@@ -59,7 +59,7 @@ def _powershell(script, **values):
     exe = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     command = "$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); " + script
     env = os.environ.copy()
-    env["PSModulePath"] = str(exe.parent / "Modules")
+    env["PSMODULEPATH"] = str(exe.parent / "Modules")
     env.update({k: str(v) for k, v in values.items()})
     result = subprocess.run([str(exe), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
                             env=env, capture_output=True, encoding="utf-8", errors="replace")
@@ -275,19 +275,27 @@ def main(argv=None):
     parser.add_argument("--non-interactive", action="store_true")
     options = parser.parse_args(argv)
     try:
-        root = (options.install_dir or Path(os.environ["LOCALAPPDATA"]) / "eLabLink" / "AttachmentBrowser").resolve()
-        desktop = (options.desktop_dir or _desktop()).resolve()
         wheels = [options.wheel] if options.wheel else sorted(BUNDLE.glob("elablink-*.whl"))
         if len(wheels) != 1 or not wheels[0].is_file():
-            raise ValueError("Extract the full setup ZIP. It must contain one eLabLink wheel beside the installer.")
-        link, previous = _shortcut_slot(desktop)
+            raise ValueError("Extract the full setup archive. It must contain one eLabLink wheel beside the installer.")
+        if os.name == "nt":
+            root = (options.install_dir or Path(os.environ["LOCALAPPDATA"]) / "eLabLink" / "AttachmentBrowser").resolve()
+            link, previous = _shortcut_slot((options.desktop_dir or _desktop()).resolve())
+            publish = publish_shortcut
+        elif sys.platform == "darwin" or sys.platform.startswith("linux"):
+            import posix_launcher
+            root = (options.install_dir or Path.home() / "eLabLink Browser").resolve()
+            link, previous = posix_launcher.shortcut_slot((options.desktop_dir or posix_launcher.launcher_directory()).resolve())
+            publish = posix_launcher.publish_shortcut
+        else:
+            raise ValueError("Browser setup supports Windows, macOS, and Linux.")
         print("eLabLink Attachment Browser setup")
         print("This installs the eLabLink core library and the desktop attachment browser dependencies "
               "in a private Python environment.")
         config = select_config(root, previous, supplied=options.config_path, interactive=not options.non_interactive)
         launcher, env_dir, _ = browser_env.prepare_environment(root, wheels[0].resolve())
-        publish_shortcut(link, launcher, env_dir, config)
-        print(f"\nReady. Open this desktop shortcut:\n{link}")
+        publish(link, launcher, env_dir, config)
+        print(f"\nReady. Open eLabLink Attachment Browser:\n{link}")
         return 0
     except (EOFError, KeyboardInterrupt):
         print("\nSetup cancelled.")

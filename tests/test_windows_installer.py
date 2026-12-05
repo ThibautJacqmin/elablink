@@ -81,6 +81,7 @@ class WindowsInstallerTests(unittest.TestCase):
             location.touch()
         (directory / "mock-runtime").write_bytes(wheel.read_bytes())
 
+    @patch.object(sys, "platform", "win32")
     def test_healthy_environment_is_verified_and_reused_for_unchanged_wheel(self):
         for conda in (None, self.root / "base with spaces" / "Scripts" / "conda.exe"):
             root = self.root / ("standard build" if conda is None else "conda build")
@@ -97,6 +98,7 @@ class WindowsInstallerTests(unittest.TestCase):
                 self.assertTrue(launcher.is_file())
                 self.assertEqual(is_conda, conda is not None)
 
+    @patch.object(sys, "platform", "win32")
     def test_a_failed_replacement_leaves_previous_runtime_usable(self):
         with patch.object(browser_env, "_conda_executable", return_value=None), \
                 patch.object(browser_env, "_build_environment", side_effect=self.fake_runtime), \
@@ -169,6 +171,7 @@ class WindowsInstallerTests(unittest.TestCase):
             self.assertEqual(install_browser._shortcut_slot(self.desktop), (current, self.config))
         self.assertEqual(old_link.read_bytes(), b"older managed shortcut")
 
+    @patch.object(sys, "platform", "win32")
     def test_build_commands_use_isolated_python_and_pinned_qt_for_both_flavors(self):
         for conda in (None, self.root / "base with spaces" / "Scripts" / "conda.exe"):
             runtime = self.root / ("standard runtime" if conda is None else "conda runtime")
@@ -187,6 +190,30 @@ class WindowsInstallerTests(unittest.TestCase):
                 self.assertIn("PyQt6-Qt6==" + browser_env.QT_VERSION, pip_install)
                 self.assertIn(str(runtime / ("Scripts" if conda is None else "") / "python.exe"), pip_install)
                 self.assertTrue(all(call.kwargs.get("check") for call in execute.call_args_list))
+
+    def test_posix_install_uses_private_venv_with_pinned_qt_and_probes_its_python(self):
+        (self.root / "conda-meta").mkdir()
+        for platform in ("darwin", "linux"):
+            runtime = self.root / platform / "private environment"
+            python = runtime / "bin" / "python"
+            python.parent.mkdir(parents=True)
+            python.touch()
+            with self.subTest(platform=platform), patch.object(sys, "platform", platform), \
+                    patch.object(sys, "base_prefix", str(self.root)), patch.object(subprocess, "run") as run:
+                self.assertIsNone(browser_env._conda_executable())
+                browser_env._build_environment(runtime, self.wheel, None)
+                browser_env._verify_environment(runtime, "0.3.0a3", False)
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertEqual(commands[0], [sys.executable, "-I", "-m", "venv", str(runtime)])
+                install, check, probe = commands[1:]
+                self.assertEqual(install[0], str(python))
+                self.assertIn(f"{self.wheel}[browser]", install)
+                self.assertIn(f"PyQt6=={browser_env.QT_VERSION}", install)
+                self.assertIn(f"PyQt6-Qt6=={browser_env.QT_VERSION}", install)
+                self.assertEqual(check[-1], "check")
+                args = browser_env.launcher_args(runtime, self.config)
+                self.assertEqual(probe[:3], [str(python), *args[:2]])
+                self.assertEqual(probe[3:], ["--verify-install", "0.3.0a3", browser_env.QT_VERSION])
 
     def test_failed_environment_build_never_calls_shortcut_publisher(self):
         install_browser.create_config(self.config, "https://office.invalid", "local-only-test-key")

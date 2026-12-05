@@ -20,16 +20,14 @@ eLabLink: a Python wrapper for eLabFTW
 Choose your installation
 ------------------------
 
-eLabLink v1.0.0rc3 is a release candidate. Choose one installation.
+The Python wrapper and the Attachment Browser are both stable in v1.0.0.
 
 * **Python wrapper only.** Use eLabFTW from scripts and
   notebooks in your existing Python environment. See :doc:`installation`.
-* **Python wrapper + experimental Attachment Browser.** Browse
+* **Python wrapper + Attachment Browser.** Browse
   experiments, resources and their files from a desktop window. One setup
   installs both in a dedicated environment. See :doc:`attachment_browser`
   for the Windows setup ZIP and the macOS/Linux setup archive.
-
-The `stable Python wrapper v0.2.0 <https://github.com/ThibautJacqmin/elablink/releases/tag/v0.2.0>`_ is also available.
 
 Using the Attachment Browser
 ----------------------------
@@ -122,7 +120,7 @@ Previously saved data/code can also be retrieved from eLabFTW and reopened for f
 
 .. toctree::
    :maxdepth: 1
-   :caption: Experimental desktop tools
+   :caption: Desktop tools
 
    attachment_browser
 

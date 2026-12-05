@@ -1,9 +1,9 @@
-name: Experimental attachment browser
+name: eLabLink release checks
 
 on:
   workflow_dispatch:
   push:
-    branches: ['prerelease/attachment-browser-*']
+    branches: ['prerelease/attachment-browser-*', 'release/v*']
   pull_request:
     paths:
       - '.github/workflows/browser-prerelease.yml'
@@ -18,6 +18,32 @@ permissions:
   contents: read
 
 jobs:
+  core-minimum:
+    name: Core wheel on Windows / Python 3.10
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Test core-only relationships and Windows file handling
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps --wheel-dir dist .
+          python -m venv "$RUNNER_TEMP/core-venv"
+          core_python="$RUNNER_TEMP/core-venv/Scripts/python.exe"
+          wheel=(dist/*.whl)
+          "$core_python" -m pip install "${wheel[0]}"
+          "$core_python" -m pip check
+          mkdir -p "$RUNNER_TEMP/core-tests/tools"
+          cp -R tests "$RUNNER_TEMP/core-tests/"
+          cp -R tools/windows_installer "$RUNNER_TEMP/core-tests/tools/"
+          cd "$RUNNER_TEMP/core-tests"
+          "$core_python" -m unittest -v tests.test_security_core tests.test_relationships tests.test_attachment_working_folder tests.test_windows_installer
+
   browser:
     name: Wheel and offline GUI on ${{ matrix.os }}
     strategy:
@@ -64,6 +90,58 @@ jobs:
           python -m pip install "${wheel[0]}[browser]"
           python -m pip check
 
+      - name: Install and rerun the guided Windows setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          PY_PYTHON3: '3.12'
+        run: |
+          $wheel = Get-Item dist/elablink-*.whl
+          python tools/windows_installer/build_zip.py $wheel.FullName dist --platform windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $folder = Join-Path $env:RUNNER_TEMP 'Guided setup'
+          Expand-Archive -LiteralPath (Get-Item dist/*-Windows-x64.zip).FullName -DestinationPath $folder
+          $setup = Join-Path $folder 'Install-eLabLink-Attachment-Browser.cmd'
+          $config = Join-Path $folder 'existing lab.conf'
+          Set-Content -LiteralPath $config -Encoding ascii -Value 'API_HOST_URL=https://example.invalid/api/v2','API_KEY=ci-fixture'
+          $installDir = Join-Path $folder 'install'
+          $desktopDir = Join-Path $folder 'launchers'
+          $options = @('--non-interactive', '--install-dir', $installDir, '--desktop-dir', $desktopDir)
+          & $setup @options --config-path $config
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $setup @options
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $runtimes = @(Get-ChildItem "$installDir/envs" -Directory | Where-Object { Test-Path (Join-Path $_.FullName '.elablink-ready') })
+          if ($runtimes.Count -ne 1) { throw 'Expected one verified runtime after rerunning setup.' }
+          $link = (Get-Item "$desktopDir/eLabLink Attachment Browser.lnk").FullName
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($shortcut.WorkingDirectory -ne $runtimes[0].FullName -or
+              !(Test-Path -LiteralPath $shortcut.TargetPath -PathType Leaf) -or
+              !$shortcut.Arguments.Contains($config)) { throw 'Shortcut did not reuse the runtime and configuration.' }
+
+      - name: Install and rerun the guided macOS or Linux setup
+        if: runner.os != 'Windows'
+        run: |
+          wheel=(dist/*.whl)
+          python tools/windows_installer/build_zip.py "${wheel[0]}" dist --platform posix
+          test_dir="$RUNNER_TEMP/Guided setup"
+          mkdir -p "$test_dir"
+          tar -xzf dist/*-macOS-Linux.tar.gz -C "$test_dir"
+          setup="$test_dir/eLabLink-Attachment-Browser-Setup/Install-eLabLink-Attachment-Browser.command"
+          config="$test_dir/existing lab.conf"
+          printf '%s\n' 'API_HOST_URL=https://example.invalid/api/v2' 'API_KEY=ci-fixture' > "$config"
+          chmod 600 "$config"
+          args=(--non-interactive --install-dir "$test_dir/install" --desktop-dir "$test_dir/launchers")
+          "$setup" "${args[@]}" --config-path "$config"
+          "$setup" "${args[@]}"
+          runtimes=("$test_dir"/install/envs/*/.elablink-ready)
+          test "${#runtimes[@]}" -eq 1
+          test -f "${runtimes[0]}"
+          case "$RUNNER_OS" in
+            macOS) /usr/bin/plutil -lint "$test_dir/launchers/eLabLink Attachment Browser.app/Contents/Info.plist" ;;
+            Linux) test -f "$test_dir/launchers/elablink-attachments.desktop" ;;
+          esac
+
       - name: Check the installed launcher and native single-click navigation
         run: |
           python -I -c "import shutil, subprocess; from PyQt6 import QtWidgets; import pypdfium2; subprocess.run([shutil.which('elablink-attachments'), '--help'], check=True, timeout=30)"
@@ -100,3 +178,11 @@ jobs:
           export PYTHONPATH="$(python -c "import os; from pathlib import Path; root = Path.cwd(); print(os.pathsep.join(map(str, [root, root / 'tests'])))")"
           python -c "import elablink, sys; from pathlib import Path; assert Path(elablink.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()), elablink.__file__"
           python -m pytest -q -rs -p no:cacheprovider tests
+
+      - name: Make the guided setup available to download
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eLabLink-browser-setup-macOS-Linux
+          path: dist/*-macOS-Linux.tar.gz
+          if-no-files-found: error
