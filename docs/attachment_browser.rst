@@ -4,7 +4,7 @@ Experimental attachment browser
 This guide installs the **Python wrapper + Attachment Browser** together.
 For the **Python wrapper only**, see :doc:`installation`.
 
-The optional browser is **experimental** in the v1.0.0rc2 release candidate.
+The optional browser is **experimental** in the v1.0.0rc3 release candidate.
 Use it to find experiments and resources, follow their links and manage their
 attachments. The browser has been
 exercised on Windows against a live eLabFTW server and with offline
@@ -26,8 +26,8 @@ Before installing
   a separate extra.
 * Windows x64 users can use the setup ZIP described below. On macOS and Linux
   follow `macOS and Linux guided setup`_. For manual
-  installation on any platform, download the `v1.0.0rc2 browser wheel
-  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/elablink-1.0.0rc2-py3-none-any.whl>`_. Save it in your
+  installation on any platform, download the `v1.0.0rc3 browser wheel
+  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl>`_. Save it in your
   **Downloads** folder. Windows, macOS and Linux use the same eLabLink wheel.
   During installation pip downloads the matching Qt and PDF libraries for
   your operating system, Python version and processor.
@@ -66,7 +66,7 @@ Windows double-click installer
 ------------------------------
 
 1. Download the `Windows x64 setup ZIP
-   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/eLabLink-Attachment-Browser-Setup-1.0.0rc2-Windows-x64.zip>`_.
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-Windows-x64.zip>`_.
    The installer needs internet access and 64-bit Python 3.10
    or newer for Windows x64. It also supports Anaconda and Miniconda.
 2. In File Explorer, right-click the ZIP, choose **Extract All**, then
@@ -104,7 +104,7 @@ Windows manual installation and first launch
       $browserDir = Join-Path $HOME 'eLabLink Browser'
       py -3 -m venv "$browserDir\venv"
       Set-Location -LiteralPath "$HOME\Downloads"
-      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.0.0rc2-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
+      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.0.0rc3-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
 
 2. Run ``notepad "$browserDir\elablink.conf"``. Paste the configuration
    above, fill in your values and save. If **Save As** opens, choose
@@ -184,13 +184,9 @@ the shortcut format.
 macOS and Linux guided setup
 ----------------------------
 
-1. Download the **macOS/Linux browser setup**. On the installer branch, open
-   a successful `installer build
-   <https://github.com/ThibautJacqmin/elablink/actions/workflows/browser-prerelease.yml?query=branch%3Aprerelease%2Fattachment-browser-posix-setup>`_
-   and select **eLabLink-browser-setup-macOS-Linux** under **Artifacts**.
-   GitHub requires sign-in for this download. Unzip the download, then
-   extract the ``-macOS-Linux.tar.gz`` archive inside it. If someone
-   shared the tar.gz with you directly, just extract that archive.
+1. Download the `macOS/Linux setup archive
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-macOS-Linux.tar.gz>`_
+   and extract the ``.tar.gz`` file.
 2. Open the extracted **eLabLink-Attachment-Browser-Setup** folder.
 
    * **macOS** — double-click **Install-eLabLink-Attachment-Browser.command**

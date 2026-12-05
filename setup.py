@@ -7,7 +7,7 @@ README = (BASE_DIR / "README.md").read_text(encoding="utf-8")
 
 setup(
     name="elablink",
-    version="1.0.0rc2",
+    version="1.0.0rc3",
     description="Python helpers for eLabFTW, Labmate acquisition uploads, and a desktop attachment browser",
     long_description=README,
     long_description_content_type="text/markdown",

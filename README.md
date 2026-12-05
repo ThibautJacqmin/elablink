@@ -6,18 +6,18 @@ Use Python to work with eLabFTW experiments and resources, or browse their attac
 
 ## Choose your installation
 
-Both options below use eLabLink **1.0.0rc2** (release candidate) and require Python 3.10 or newer.
+Both options below use eLabLink **1.0.0rc3** (release candidate) and require Python 3.10 or newer.
 
-1. **Python wrapper only** — for scripts, Spyder, or Jupyter. Run this in the Python environment you use for your work, then configure your eLabFTW server address and API key. [Connection guide](docs/installation.rst#create-your-configuration)
+1. **Python wrapper only** — for scripts, Spyder, or Jupyter. Run this in the Python environment you use for your work, then configure your eLabFTW server address and API key. [Download the Python wheel](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl) · [Connection guide](docs/installation.rst#create-your-configuration)
 
    ```console
-   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/elablink-1.0.0rc2-py3-none-any.whl"
+   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl"
    ```
 
 2. **Python wrapper + Attachment Browser** — for searching records, following links, and previewing files in the experimental desktop browser. Browser setup installs both in its own Python environment.
 
-   - On **Windows x64**, download and extract the setup ZIP, then double-click `Install-eLabLink-Attachment-Browser.cmd`. Setup uses 64-bit Python and can reuse your eLabFTW configuration or prompt for your server address and API key. [Download the Windows setup ZIP](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/eLabLink-Attachment-Browser-Setup-1.0.0rc2-Windows-x64.zip)
-   - On **macOS or Linux**, extract the setup archive and run the included installer. It reuses or creates your configuration and adds the browser to Finder or your Linux applications menu. [macOS and Linux setup](docs/attachment_browser.rst#macos-and-linux-guided-setup)
+   - On **Windows x64**, download and extract the setup ZIP, then double-click `Install-eLabLink-Attachment-Browser.cmd`. Setup uses 64-bit Python and can reuse your eLabFTW configuration or prompt for your server address and API key. [Download the Windows setup ZIP](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-Windows-x64.zip)
+   - On **macOS or Linux**, extract the setup archive and run the included installer. It reuses or creates your configuration and adds the browser to Finder or your Linux applications menu. [Download the macOS/Linux setup archive](https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/eLabLink-Attachment-Browser-Setup-1.0.0rc3-macOS-Linux.tar.gz) · [Setup guide](docs/attachment_browser.rst#macos-and-linux-guided-setup)
 
 ## Try it in Python
 

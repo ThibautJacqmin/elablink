@@ -1,6 +1,15 @@
 eLabLink release notes
 =====================
 
+1.0.0rc3 (release candidate)
+----------------------------
+
+* The new macOS and Linux installer sets up the Python wrapper and Attachment
+  Browser together. It can reuse your eLabFTW configuration or create a
+  private one, then adds a Finder app or Linux applications-menu entry.
+* The release includes the Python wheel, Windows x64 setup ZIP, and
+  macOS/Linux setup archive as direct downloads.
+
 1.0.0rc2 (release candidate)
 ----------------------------
 

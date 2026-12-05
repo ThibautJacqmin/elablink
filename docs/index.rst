@@ -4,14 +4,14 @@ eLabLink: a Python wrapper for eLabFTW
 Choose your installation
 ------------------------
 
-eLabLink v1.0.0rc2 is a release candidate. Choose one installation.
+eLabLink v1.0.0rc3 is a release candidate. Choose one installation.
 
 * **Python wrapper only.** Use eLabFTW from scripts and
   notebooks in your existing Python environment. See :doc:`installation`.
 * **Python wrapper + experimental Attachment Browser.** Browse
   experiments, resources and their files from a desktop window. One setup
   installs both in a dedicated environment. See :doc:`attachment_browser`
-  for the Windows setup ZIP and the macOS and Linux instructions.
+  for the Windows setup ZIP and the macOS/Linux setup archive.
 
 The `stable Python wrapper v0.2.0 <https://github.com/ThibautJacqmin/elablink/releases/tag/v0.2.0>`_ is also available.
 

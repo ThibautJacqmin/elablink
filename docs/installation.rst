@@ -1,7 +1,7 @@
 Installation and configuration
 ==============================
 
-Choose one installation of the v1.0.0rc2 release candidate for your workflow.
+Choose one installation of the v1.0.0rc3 release candidate for your workflow.
 Both support Python 3.10 or newer.
 
 1. **Python wrapper only.** Follow the instructions below
@@ -14,11 +14,11 @@ Install the Python wrapper only
 -------------------------------
 
 Use the Python environment that runs your scripts or notebooks. On Windows,
-macOS and Linux, this command installs core v1.0.0rc2 and its API dependencies.
+macOS and Linux, this command installs core v1.0.0rc3 and its API dependencies.
 
 .. code-block:: console
 
-   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/elablink-1.0.0rc2-py3-none-any.whl"
+   python -m pip install "https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc3/elablink-1.0.0rc3-py3-none-any.whl"
 
 For production projects using the stable wrapper, download the wheel from the
 `v0.2.0 release <https://github.com/ThibautJacqmin/elablink/releases/tag/v0.2.0>`_.
@@ -40,7 +40,7 @@ For an editable development install, run this from the eLabLink project folder:
 Create your configuration
 -------------------------
 
-Download the `example configuration <https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc2/elablink.conf.example>`_
+Download the `example configuration <https://github.com/ThibautJacqmin/elablink/blob/v1.0.0rc3/elablink.conf.example>`_
 (or copy it from your checkout) and save it as ``elablink.conf``.
 Enter your server address and a personal API key from eLabFTW. A read-only
 key is sufficient for reading records. Editing requires a write-enabled key.
