@@ -30,20 +30,24 @@ What you can do in the browser
 Two views of the same experiment
 --------------------------------
 
-Click **Optical resonance scan** in the left pane. Its four attachments
+Click **Optical resonance scan** in the left pane. Its seven attachments
 appear in the middle. On the right, each arrow points from the experiment
 to a record it references.
 
 .. figure:: _static/attachment-browser.png
    :target: _static/attachment-browser.png
-   :alt: Optical resonance scan is selected on the left. Its four attachments appear in the middle and its three linked records on the right.
+   :alt: Optical resonance scan is selected on the left. The attachment list includes an HDF5 acquisition, a Python script, a notebook, and an SVG. Three linked records appear on the right.
 
    The fictional scan links to the **Detector response** experiment and the
    **Optical resonator** and **Photodetector** resources. Double-click the
    photodetector card to browse the files attached to that instrument.
 
-Click **resonance-scan.svg** in the middle pane to see the figure in the
-same window. Click the experiment again to return to its link graph.
+The files in the middle pane cover several stages of the analysis.
+Select **fit-resonance.py** to read the fitting script, or **scan-analysis.ipynb**
+to read the notebook cells. Selecting **resonance-raw.h5** offers **Open in
+h5viewer** if you want to inspect the acquisition with the optional viewer.
+Click **resonance-scan.svg** to preview the figure in the same window.
+Click the experiment again to return to its link graph.
 
 .. figure:: _static/attachment-browser-svg.png
    :target: _static/attachment-browser-svg.png
