@@ -1,6 +1,22 @@
 eLabLink: a Python wrapper for eLabFTW
 ======================================
 
+.. container:: elablink-browser-previews
+
+   .. figure:: _static/attachment-browser.png
+      :name: browser-relationship-preview
+      :target: _static/attachment-browser.png
+      :alt: Attachment Browser showing the experiments and resources linked to a fictional optical resonance scan.
+
+      Explore linked experiments and resources.
+
+   .. figure:: _static/attachment-browser-svg.png
+      :name: browser-svg-preview
+      :target: _static/attachment-browser-svg.png
+      :alt: Attachment Browser previewing a simulated Lorentzian resonance saved as an SVG.
+
+      Preview an SVG spectrum alongside its files.
+
 Choose your installation
 ------------------------
 
