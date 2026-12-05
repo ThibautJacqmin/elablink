@@ -1,16 +1,36 @@
 Experimental attachment browser
 ===============================
 
-This guide installs the **Python wrapper + Attachment Browser** together.
-For the **Python wrapper only**, see :doc:`installation`.
+The Attachment Browser is a desktop window for finding files in your
+eLabFTW notebook. You can start with an experiment name, a sample, or an
+instrument, see which files belong to it, and follow a link to the next
+record. The browser is experimental in v1.0.0rc3.
 
-The optional browser is **experimental** in the v1.0.0rc3 release candidate.
-Use it to find experiments and resources, follow their links and manage their
-attachments. The browser has been
-exercised on Windows against a live eLabFTW server and with offline
-experiment and resource records on Ubuntu 24.04 under WSLg, using both
-Wayland and X11. The installed launcher and single-click navigation were
-also tested on a macOS runner using native Qt windows.
+.. figure:: _static/attachment-browser.png
+   :target: _static/attachment-browser.png
+   :alt: The browser shows a fictional coffee experiment on the left, its files in the middle, and its linked records on the right.
+
+   The fictional **Coffee grind comparison** experiment has four attachments.
+   Click **brew-notes.pdf** to read the notes, or double-click **Hand grinder**
+   to see the files attached to the grinder.
+
+**Find a record on the left.** Choose **Experiments** or **Resources**.
+Search by name or narrow the results with your team's categories, statuses,
+and tags. Click a result to see its attachments.
+
+**Choose a file in the middle.** The list shows each attachment's name,
+size, and upload date. Click a file to preview it on the right. Use
+**Save as…** to keep a local copy, or **Upload** to attach a new file to
+the selected record if you have write access.
+
+**Follow links on the right.** When you select a record, the diagram shows
+the experiments and resources linked to it. An arrow points to the record
+being referenced. Double-click a card to browse that record's files.
+When a file preview is open, click the record in the left pane again to
+bring back its diagram.
+
+The guided setup installs the **Python wrapper + Attachment Browser**
+together. For the **Python wrapper only**, see :doc:`installation`.
 
 .. contents:: On this page
    :local:

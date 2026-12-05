@@ -15,6 +15,21 @@ eLabLink v1.0.0rc3 is a release candidate. Choose one installation.
 
 The `stable Python wrapper v0.2.0 <https://github.com/ThibautJacqmin/elablink/releases/tag/v0.2.0>`_ is also available.
 
+Using the Attachment Browser
+----------------------------
+
+Open the browser from your desktop to find a file or follow the history
+of a sample. Select an experiment or resource on the left to see its
+attachments and linked records. Click a file for a preview, or double-click
+a linked record to explore its files. The :doc:`attachment_browser` guide
+covers searching, downloading, and uploading.
+
+.. figure:: _static/attachment-browser.png
+   :target: _static/attachment-browser.png
+   :alt: A desktop browser displaying the files and linked records of a fictional coffee experiment.
+
+   A fictional experiment as it appears in the Attachment Browser.
+
 Using the Python wrapper
 ------------------------
 

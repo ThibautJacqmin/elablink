@@ -26,7 +26,7 @@ After connecting, try this with the ID of an experiment you can read. It prints 
 ```python
 from elablink import Client
 
-experiment = Client().load_experiment(ID=42)
+experiment = Client().load_experiment(ID=101)
 print(experiment.title)
 for attachment in experiment.list_files():
     print(attachment["real_name"])
@@ -34,9 +34,9 @@ for attachment in experiment.list_files():
 
 ## In the Attachment Browser
 
-Click an experiment or resource to see its linked records. Click a file to preview it, then click the record again to return to its graph.
+Search for an experiment or resource on the left, or filter by category, status, and tags. Click a result to see its files in the middle and its linked records on the right. Click a file to preview it, or double-click a linked record to browse its attachments. [Illustrated browser guide](docs/attachment_browser.rst)
 
-![The Laser calibration experiment with four attachments and links to Beam alignment, a blue diode laser, and an optical power meter](docs/_static/attachment-browser.png)
+![The Attachment Browser showing the files and linked records of a fictional coffee experiment](docs/_static/attachment-browser.png)
 
 [Full documentation](https://elablink.readthedocs.io) · [Examples](examples) · [Labmate acquisition guide](docs/notebooks.rst) · [Release notes](CHANGELOG.rst)
 
