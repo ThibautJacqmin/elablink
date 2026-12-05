@@ -4,7 +4,7 @@ eLabLink: a Python wrapper for eLabFTW
 Choose your installation
 ------------------------
 
-eLabLink v1.0.0rc1 is a release candidate. Choose one installation.
+eLabLink v1.0.0rc2 is a release candidate. Choose one installation.
 
 * **Python wrapper only.** Use eLabFTW from scripts and
   notebooks in your existing Python environment. See :doc:`installation`.

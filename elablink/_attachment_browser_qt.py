@@ -677,26 +677,33 @@ class AttachmentBrowser(QMainWindow):
                        self._cache_directory, folder=self._folder)
 
     @pyqtSlot(str, int)
-    def open_record(self, entity_type, entity_id):
+    def open_record(self, entity_type, entity_id, *, relationships=True):
         record = (entity_type, entity_id)
         if self._close_requested:
             return
         if self._next_record is not None or (self._pending and self._pending["intent"] == "list"):
             # Clicks can arrive faster than a read. Keep the last choice.
-            self._next_record = record
-            return
+            self._next_record = (record, relationships)
+            if record != self._record:
+                return
         if record == self._record:
+            if relationships:
+                self.show_relationships()
+            else:
+                self._show_file_panel()
+                self._update_actions()
             return
         if self.busy or self._preview_paused or self._drag_wait is not None:
             self.statusBar().showMessage("Finish the current operation before opening another record.")
             return
         # A pending preview can still write to the cache. Drain it before switching
         # both workers, so files and operations always belong to the displayed record.
-        self._next_record = record
+        self._next_record = (record, relationships)
         self._pause_preview(self._switch_record)
 
     def _switch_record(self):
-        record, self._next_record = self._next_record, None
+        record, relationships = self._next_record
+        self._next_record = None
         if record == self._record:
             self._resume_preview()
             return
@@ -720,6 +727,8 @@ class AttachmentBrowser(QMainWindow):
         self.preview.show_message("Select a file to preview.")
         self._resume_preview(reload=False)
         self.refresh()
+        if relationships:
+            self.show_relationships()
 
     def _action(self, toolbar, text, slot, icon=None, shortcut=None):
         action = QAction(text, self)
@@ -806,11 +815,7 @@ class AttachmentBrowser(QMainWindow):
 
     @pyqtSlot(str, int)
     def _open_graph_record(self, entity_type, entity_id):
-        if (entity_type, entity_id) == self._record:
-            self._show_file_panel()
-            self._update_actions()
-        else:
-            self.open_record(entity_type, entity_id)
+        self.open_record(entity_type, entity_id, relationships=False)
 
     def _show_file_panel(self):
         self.preview_stack.setCurrentWidget(self.archive_panel if self._archive_path is not None else self.preview)
@@ -1134,9 +1139,10 @@ class AttachmentBrowser(QMainWindow):
                 pending["operation"] == "clear_all_cache" and "error" in result):
             self._refresh_cache_size()
         if pending["intent"] == "list" and self._next_record is not None:
-            record, self._next_record = self._next_record, None
+            record, relationships = self._next_record
+            self._next_record = None
             if record != self._record:
-                self.open_record(*record)
+                self.open_record(*record, relationships=relationships)
                 return
         if "rows" in result:
             self._show_rows(result["rows"])

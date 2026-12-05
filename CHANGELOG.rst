@@ -1,6 +1,13 @@
 eLabLink release notes
 =====================
 
+1.0.0rc2 (release candidate)
+----------------------------
+
+* Click an experiment or resource in the browser search results to see its
+  relationship graph. Click an attachment to preview it, then click the
+  same record again to return to the graph.
+
 1.0.0rc1 (release candidate)
 ----------------------------
 

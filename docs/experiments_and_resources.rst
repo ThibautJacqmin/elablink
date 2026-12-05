@@ -162,7 +162,7 @@ the server propagate the API exception. There are no automatic retries.
 Explore linked records
 ----------------------
 
-In v1.0.0rc1, ``link_graph()`` reads native eLabFTW links in both directions
+Since v1.0.0rc1, ``link_graph()`` reads native eLabFTW links in both directions
 for an experiment or resource. This example prints the links around one record.
 
 .. code-block:: python

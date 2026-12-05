@@ -4,7 +4,7 @@ Experimental attachment browser
 This guide installs the **Python wrapper + Attachment Browser** together.
 For the **Python wrapper only**, see :doc:`installation`.
 
-The optional browser is **experimental** in the v1.0.0rc1 release candidate.
+The optional browser is **experimental** in the v1.0.0rc2 release candidate.
 Use it to find experiments and resources, follow their links and manage their
 attachments. The browser has been
 exercised on Windows against a live eLabFTW server and with offline
@@ -26,8 +26,8 @@ Before installing
   had eLabLink installed. The optional Labmate acquisition dependencies are
   a separate extra.
 * Windows x64 users can use the setup ZIP described below. For manual
-  installation on any platform, download the `v1.0.0rc1 browser wheel
-  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc1/elablink-1.0.0rc1-py3-none-any.whl>`_. Save it in your
+  installation on any platform, download the `v1.0.0rc2 browser wheel
+  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/elablink-1.0.0rc2-py3-none-any.whl>`_. Save it in your
   **Downloads** folder. Windows, macOS and Linux use the same eLabLink wheel.
   During installation pip downloads the matching Qt and PDF libraries for
   your operating system, Python version and processor.
@@ -67,7 +67,7 @@ Windows double-click installer
 ------------------------------
 
 1. Download the `Windows x64 setup ZIP
-   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc1/eLabLink-Attachment-Browser-Setup-1.0.0rc1-Windows-x64.zip>`_.
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0rc2/eLabLink-Attachment-Browser-Setup-1.0.0rc2-Windows-x64.zip>`_.
    The installer needs internet access and 64-bit Python 3.10
    or newer for Windows x64. It also supports Anaconda and Miniconda.
 2. In File Explorer, right-click the ZIP, choose **Extract All**, then
@@ -105,7 +105,7 @@ Windows manual installation and first launch
       $browserDir = Join-Path $HOME 'eLabLink Browser'
       py -3 -m venv "$browserDir\venv"
       Set-Location -LiteralPath "$HOME\Downloads"
-      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.0.0rc1-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
+      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.0.0rc2-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
 
 2. Run ``notepad "$browserDir\elablink.conf"``. Paste the configuration
    above, fill in your values and save. If **Save As** opens, choose
@@ -200,7 +200,7 @@ distribution may package ``venv`` separately (for example,
    browser_dir="$HOME/eLabLink Browser"
    python3 -m venv "$browser_dir/venv"
    cd "$HOME/Downloads"
-   "$browser_dir/venv/bin/python" -m pip install "./elablink-1.0.0rc1-py3-none-any.whl[browser]" \
+   "$browser_dir/venv/bin/python" -m pip install "./elablink-1.0.0rc2-py3-none-any.whl[browser]" \
        "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
    "$browser_dir/venv/bin/python" -c "from PyQt6.QtCore import qVersion; print(qVersion())"
 
@@ -313,17 +313,19 @@ Use ``--entity-type items`` for a resource.
 Explore record links
 --------------------
 
-Select an experiment or resource, then click **Show record links** in the
-toolbar. The diagram opens in the right-hand preview pane, even for records
-with no attachments. Each arrow points from the record that holds the link
+Click an experiment or resource in the search results to see its links in
+the right-hand preview pane, even for records with no attachments. Click a
+file to preview it. To return to the diagram, click the same record again
+or use **Show record links** in the toolbar.
+
+Each arrow points from the record that holds the link
 to the record it references. A record linked in both directions appears
 once with arrows in both directions.
 
 Select a card, then click **Expand links** to load that record's neighbours.
 The drop-down above the diagram also selects a record by name and ID.
 Double-click a card or choose **Open attachments** to browse its files.
-Click a file in the attachment list to return to its preview. Drag the divider
-to give the diagram more room, or use **Fit** to see it all.
+Drag the divider to give the diagram more room, or use **Fit** to see it all.
 
 From Python or Spyder, call ``experiment.browse_relationships()`` or
 ``resource.browse_relationships()`` to open directly in this view. A

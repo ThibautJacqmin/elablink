@@ -16,7 +16,7 @@ HAS_QT = importlib.util.find_spec("PyQt6") is not None
 if HAS_QT:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PyQt6.QtCore import Qt
-    from PyQt6.QtTest import QTest
+    from PyQt6.QtTest import QSignalSpy, QTest
     from PyQt6.QtWidgets import QApplication
     import elablink._attachment_browser_qt as browser
     from elablink.relationships import LinkGraph
@@ -91,16 +91,25 @@ class RelationshipBrowserTests(unittest.TestCase):
         self.wait_for(self.window._workers_stopped)
         self.app.processEvents()
 
-    def test_graph_is_opt_in_and_selectable_without_attachments(self):
+    def click_record(self, record):
+        picker = self.window.record_picker
+        picker.set_entity_type(record[0])
+        page = picker.currentWidget()
+        if not page.results.count():
+            page._add_result({"id": record[1], "title": "Test record"})
+        item = page.results.item(0)
+        QTest.mouseClick(page.results.viewport(), Qt.MouseButton.LeftButton,
+                         pos=page.results.visualItemRect(item).center())
+
+    def test_record_click_shows_graph_without_attachments(self):
         self.start_window((None, None))
         action = self.window.relationship_action
         self.assertFalse(action.isEnabled())
-        self.window.open_record(*self.root)
-        self.wait_for(lambda: action.isEnabled())
         self.client.assert_not_called()
+        self.click_record(self.root)
+        self.wait_for(lambda: action.isEnabled())
         self.assertTrue(action.toolTip())
         self.assertFalse(action.icon().isNull())
-        action.trigger()
         self.wait_for(lambda: self.root in self.panel.graph.expanded)
         self.assertIs(self.window.preview_stack.currentWidget(), self.panel)
         self.assertEqual(self.panel.graph.expanded, {self.root})
@@ -116,6 +125,21 @@ class RelationshipBrowserTests(unittest.TestCase):
         self.wait_for(lambda: self.window._record == self.sample and not self.window.busy)
         self.assertIs(self.window.preview_stack.currentWidget(), self.window.preview)
         self.assertIn("Resource 9", self.window.heading.text())
+
+    def test_clicking_current_resource_restores_graph_after_file_preview(self):
+        self.store.rows = [{"id": 7, "real_name": "sample.h5", "filesize": 3}]
+        self.start_window()
+        self.click_record(self.sample)
+        self.wait_for(lambda: self.sample in self.panel.graph.expanded and not self.window.busy)
+        self.assertIs(self.window.preview_stack.currentWidget(), self.panel)
+        item = self.window.table.topLevelItem(0)
+        QTest.mouseClick(self.window.table.viewport(), Qt.MouseButton.LeftButton,
+                         pos=self.window.table.visualItemRect(item).center())
+        self.assertIs(self.window.preview_stack.currentWidget(), self.window.preview)
+        requests = QSignalSpy(self.window.relationships_requested)
+        self.click_record(self.sample)
+        self.assertIs(self.window.preview_stack.currentWidget(), self.panel)
+        self.assertEqual(len(requests), 0)
 
     def test_file_click_returns_to_preview_and_delayed_reads_preserve_it(self):
         self.store.rows = [{"id": 7, "real_name": "sample.h5", "filesize": 3}]
@@ -141,7 +165,7 @@ class RelationshipBrowserTests(unittest.TestCase):
         old_token = self.window._relationship_cancel
         self.window.open_record(*self.sample)
         self.wait_for(lambda: self.window._record == self.sample and not self.window.busy)
-        self.window.relationship_action.trigger()
+        self.assertIs(self.window.preview_stack.currentWidget(), self.panel)
         self.assertTrue(old_token.is_set())
         self.assertEqual(self.panel.graph.root, self.sample)
         self.window.close()
