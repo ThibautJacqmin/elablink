@@ -23,7 +23,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Mapping, Optional
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import elabapi_python as ep
 
@@ -31,16 +31,20 @@ if TYPE_CHECKING:
     from .relationships import LinkGraph
 
 
-def _read_record_json(getter, record_id: int, **request_options) -> dict[str, Any]:
-    """Read one authenticated SDK detail response, keeping the server's JSON fields."""
-    response = getter(record_id, _preload_content=False, **request_options)
+def _read_sdk_json(response):
+    """Keep JSON fields missing from the installed SDK's generated models."""
     try:
-        record = json.loads(response.data)
+        return json.loads(response.data)
     finally:
         try:
             response.close()
         finally:
             response.release_conn()
+
+
+def _read_record_json(getter, record_id: int, **request_options) -> dict[str, Any]:
+    """Read one authenticated SDK detail response, keeping the server's JSON fields."""
+    record = _read_sdk_json(getter(record_id, _preload_content=False, **request_options))
     if (not isinstance(record, dict) or type(record.get("id")) is not int
             or record["id"] != record_id):
         raise ValueError("The eLabFTW response did not identify the requested record")
@@ -498,10 +502,32 @@ class Experiment:
 
     def add_step(self, text: str, *, checked: bool = False) -> Step:
         """Append a step, optionally check its box, and return that exact step."""
-        if not isinstance(text, str) or not text.strip():
-            raise ValueError("Step text must be a nonempty string")
         if not isinstance(checked, bool):
             raise TypeError("checked must be True or False")
+        text = self._validate_step_text(text)
+        step_id = self._post_step(text)
+        self._load()
+        step = self.steps_by_id.get(step_id)
+        if step is None or step.text != text:
+            raise RuntimeError(f"Could not verify newly created step {step_id}. Refresh before retrying.")
+        if checked and not step.status:
+            step.status = True
+        return step
+
+    @staticmethod
+    def _validate_step_text(text: str, *, editing: bool = False) -> str:
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Step text must be a nonempty string")
+        # Match eLabFTW's single-line filter. Edits silently strip pipe characters.
+        text = text.strip().replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+        if editing and "|" in text:
+            raise ValueError("eLabFTW removes '|' from edited steps. Replace it before updating.")
+        if len(text.encode("utf-8")) > 65535:
+            raise ValueError("Step text exceeds eLabFTW's 65535-byte UTF-8 limit")
+        return text
+
+    def _post_step(self, text: str) -> int:
+        """POST validated text, returning the receipt before any follow-up request."""
         _, _, headers = self.api.steps.post_step_with_http_info(
             self.entity_type, self.ID, body={"body": text}
         )
@@ -510,12 +536,152 @@ class Experiment:
             raise RuntimeError(
                 "The server created a step but returned no Location header"
             )
-        step_id = int(location.rstrip("/").split("/")[-1])
-        self._load()
-        step = Step(step_id, text, False, self._set_step_status)
-        if checked:
-            step.status = True
+        path = urlsplit(location).path.strip("/").split("/")
+        if path[:-1] not in ([], ["steps"]) and path[-4:-1] != [self.entity_type, str(self.ID), "steps"]:
+            raise RuntimeError("The step creation receipt points to a different record")
+        tail = path[-1]
+        if not tail.isascii() or not tail.isdecimal() or int(tail) < 1:
+            raise RuntimeError("The server created a step but returned no valid step ID")
+        return int(tail)
+
+    def _step_rows(self) -> list[dict]:
+        """Read current membership and order, including group IDs omitted by SDK 6.0."""
+        if isinstance(self.api.steps, ep.StepsApi):
+            rows = _read_sdk_json(
+                self.api.steps.read_steps(self.entity_type, self.ID, _preload_content=False)
+            )
+        else:
+            rows = self.api.steps.read_steps(self.entity_type, self.ID)
+        if not isinstance(rows, list):
+            raise ValueError("Expected an eLabFTW list of steps")
+        seen = set()
+        for row in rows:
+            if not isinstance(row, dict) or row.get("item_id", self.ID) != self.ID:
+                raise ValueError("The server returned a step for another record")
+            step_id = row.get("id")
+            if type(step_id) is not int or step_id < 1 or step_id in seen:
+                raise ValueError("The server returned an invalid or duplicate step ID")
+            if not isinstance(row.get("body"), str) or row.get("finished") not in (0, 1, "0", "1"):
+                raise ValueError(f"Missing or invalid text or status for step {step_id}")
+            group_id = row.get("group_id")
+            if group_id is not None and (type(group_id) is not int or group_id < 1):
+                raise ValueError(f"Invalid group ID for step {step_id}")
+            seen.add(step_id)
+        if self._cache is not None:
+            # Bulk validation simulates inserts and deletions on the returned list.
+            self._cache["steps"] = rows.copy()
+        return rows
+
+    def _find_step_row(self, step_id: int) -> dict | None:
+        if type(step_id) is not int or step_id < 1:
+            raise ValueError("Step ID must be a positive integer")
+        return next((row for row in self._step_rows() if row["id"] == step_id), None)
+
+    def update_step(
+        self, step_id: int, *, text: str | None = None, checked: bool | None = None
+    ) -> Step:
+        """Edit a member step in place. Omitted text and checkbox state are preserved."""
+        if text is None and checked is None:
+            raise ValueError("Supply text, checked, or both for a step update")
+        if checked is not None and type(checked) is not bool:
+            raise TypeError("checked must be True or False")
+        if text is not None:
+            text = self._validate_step_text(text, editing=True)
+        row = self._find_step_row(step_id)
+        if row is None:
+            raise KeyError(f"Step {step_id} does not belong to {self.entity_type}/{self.ID}")
+        if text is not None and row["body"] != text:
+            if row.get("is_immutable") in (1, "1"):
+                raise ValueError(f"Cannot edit immutable step {step_id}")
+            self.api.steps.patch_step(self.entity_type, self.ID, step_id, body={"body": text})
+            saved = self._find_step_row(step_id)
+            if (saved is None or saved["body"] != text
+                    or saved.get("ordering") != row.get("ordering")
+                    or saved.get("group_id") != row.get("group_id")
+                    or self._step_status(saved) != self._step_status(row)):
+                raise RuntimeError(f"Could not verify the edit to step {step_id}. Refresh before retrying.")
+            row = saved
+        if checked is None:
+            return self._step(row)
+        step = self._update_step(row, checked)
+        if step.text != row["body"]:
+            raise RuntimeError(f"Step {step_id} changed during the checkbox update. Refresh before retrying.")
         return step
+
+    def delete_step(self, step_id: int) -> Step | None:
+        """Delete a member step and return its previous values, or None if absent."""
+        row = self._find_step_row(step_id)
+        if row is None:
+            return None
+        if row.get("is_immutable") in (1, "1"):
+            raise ValueError(f"Cannot delete immutable step {step_id}")
+        try:
+            self.api.steps.delete_step(self.entity_type, self.ID, step_id)
+        except ep.rest.ApiException as exc:
+            # A concurrent deletion is harmless only if this record is still readable.
+            if exc.status == 404 and self._find_step_row(step_id) is None:
+                return None
+            raise
+        if self._find_step_row(step_id) is not None:
+            raise RuntimeError(f"Could not verify deletion of step {step_id}. Refresh before retrying.")
+        return self._step(row)
+
+    def _require_step_ordering(self) -> None:
+        """Check support when a bulk plan is reordering only newly created steps."""
+        info = _read_sdk_json(ep.InfoApi(self.api.api_client).get_info(_preload_content=False))
+        if int(info.get("elabftw_version_int") or 0) < 60100:
+            raise NotImplementedError("Native step reordering requires eLabFTW 6.1 or later.")
+
+    @staticmethod
+    def _validate_step_order(rows: list[dict], step_ids: list[int]) -> None:
+        if not isinstance(step_ids, list) or any(type(i) is not int or i < 1 for i in step_ids):
+            raise ValueError("step_ids must be an ordered list of positive integer step IDs")
+        by_id = {row["id"]: row for row in rows}
+        if len(step_ids) != len(rows) or set(step_ids) != by_id.keys():
+            raise ValueError("Supply every step ID on this record exactly once")
+        if step_ids == list(by_id):
+            return
+        if any("group_id" not in row for row in rows):
+            raise NotImplementedError("Native step reordering requires eLabFTW 6.1 or later.")
+        for current, step_id in zip(rows, step_ids):
+            if current["group_id"] != by_id[step_id]["group_id"]:
+                raise ValueError("Reorder steps within each group. Preserve the existing group order.")
+            if current["id"] != step_id and current.get("is_immutable") in (1, "1"):
+                raise ValueError(f"Cannot move immutable step {current['id']}")
+
+    def reorder_steps(self, step_ids: list[int]) -> list[Step]:
+        """Apply a full permutation of step IDs within their existing eLabFTW groups."""
+        rows = self._step_rows()
+        self._validate_step_order(rows, step_ids)
+        by_id = {row["id"]: row for row in rows}
+        if step_ids == list(by_id):
+            return [self._step(row) for row in rows]
+        grouped = {}
+        changed = set()
+        for current, step_id in zip(rows, step_ids):
+            group_id = current["group_id"]
+            grouped.setdefault(group_id, []).append(step_id)
+            if current["id"] != step_id:
+                changed.add(group_id)
+        # SDK 6.0 has no collection PATCH. Use its authenticated transport.
+        self.api.api_client.call_api(
+            "/{entity_type}/{id}/steps", "PATCH",
+            path_params={"entity_type": self.entity_type, "id": self.ID},
+            header_params={"Accept": "application/json", "Content-Type": "application/json"},
+            body={"grouped_ordering": [
+                {"group_id": group_id, "step_ids": ids}
+                for group_id, ids in grouped.items() if group_id in changed
+            ]},
+            auth_settings=["token"],
+            _return_http_data_only=True,
+        )
+        saved = self._step_rows()
+        if [row["id"] for row in saved] != step_ids or any(
+            row.get(field) != by_id[row["id"]].get(field)
+            for row in saved for field in ("group_id", "body", "finished")
+        ):
+            raise RuntimeError("Could not verify step order and content. Refresh before retrying.")
+        return [self._step(row) for row in saved]
 
     def _read_steps(self) -> list[Any]:
         rows = list(self.api.steps.read_steps(self.entity_type, self.ID) or [])
@@ -600,6 +766,12 @@ class Experiment:
         if index >= len(matches):
             raise IndexError(f"Step {text!r} has no occurrence {index}")
         return self._update_step(matches[index], checked)
+
+    def bulk_update_steps(self, operations: list[dict], *, request_id: str) -> dict:
+        """Validate and apply an ordered batch. Reuse its request ID and payload on retry."""
+        from ._step_batch import bulk_update_steps
+
+        return bulk_update_steps(self, operations, request_id)
 
     def add_comment(self, text: str):
         """Append a comment to the experiment."""

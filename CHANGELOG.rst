@@ -1,6 +1,14 @@
 eLabLink release notes
 =====================
 
+1.1.0 (2026-12-17)
+------------------
+
+* Edit, check, delete and reorder experiment and resource steps by server ID.
+  Native reordering within groups requires eLabFTW 6.1 or later.
+* Validate a whole step batch before writing and resume interrupted batches
+  from a local receipt with the same request ID.
+
 1.0.0 (2026-12-05)
 ------------------
 

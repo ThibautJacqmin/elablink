@@ -6,7 +6,7 @@ Attachment Browser
 The Attachment Browser is a desktop window for finding files in your
 eLabFTW notebook. You can start with an experiment name, a sample, or an
 instrument, see which files belong to it, and follow a link to the next
-record. The browser is included in the stable v1.0.0 release.
+record. The browser is included in the stable v1.1.0 release.
 
 What you can do in the browser
 ------------------------------
@@ -75,8 +75,8 @@ Before installing
   a separate extra.
 * Windows x64 users can use the setup ZIP described below. On macOS and Linux
   follow `macOS and Linux guided setup`_. For manual
-  installation on any platform, download the `v1.0.0 browser wheel
-  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/elablink-1.0.0-py3-none-any.whl>`_. Save it in your
+  installation on any platform, download the `v1.1.0 browser wheel
+  <https://github.com/ThibautJacqmin/elablink/releases/download/v1.1.0/elablink-1.1.0-py3-none-any.whl>`_. Save it in your
   **Downloads** folder. Windows, macOS and Linux use the same eLabLink wheel.
   During installation pip downloads the matching Qt and PDF libraries for
   your operating system, Python version and processor.
@@ -115,7 +115,7 @@ Windows double-click installer
 ------------------------------
 
 1. Download the `Windows x64 setup ZIP
-   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/eLabLink-Attachment-Browser-Setup-1.0.0-Windows-x64.zip>`_.
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.1.0/eLabLink-Attachment-Browser-Setup-1.1.0-Windows-x64.zip>`_.
    The installer needs internet access and 64-bit Python 3.10
    or newer for Windows x64. It also supports Anaconda and Miniconda.
 2. In File Explorer, right-click the ZIP, choose **Extract All**, then
@@ -153,7 +153,7 @@ Windows manual installation and first launch
       $browserDir = Join-Path $HOME 'eLabLink Browser'
       py -3 -m venv "$browserDir\venv"
       Set-Location -LiteralPath "$HOME\Downloads"
-      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.0.0-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
+      & "$browserDir\venv\Scripts\python.exe" -m pip install ".\elablink-1.1.0-py3-none-any.whl[browser]" "PyQt6==6.12.1" "PyQt6-Qt6==6.12.1"
 
 2. Run ``notepad "$browserDir\elablink.conf"``. Paste the configuration
    above, fill in your values and save. If **Save As** opens, choose
@@ -234,7 +234,7 @@ macOS and Linux guided setup
 ----------------------------
 
 1. Download the `macOS/Linux setup archive
-   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.0.0/eLabLink-Attachment-Browser-Setup-1.0.0-macOS-Linux.tar.gz>`_
+   <https://github.com/ThibautJacqmin/elablink/releases/download/v1.1.0/eLabLink-Attachment-Browser-Setup-1.1.0-macOS-Linux.tar.gz>`_
    and extract the ``.tar.gz`` file.
 2. Open the extracted **eLabLink-Attachment-Browser-Setup** folder.
 

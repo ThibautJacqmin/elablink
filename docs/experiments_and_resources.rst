@@ -55,6 +55,59 @@ Category and status choices are fetched when queried. Custom fields are part of 
 ``set_extra_fields()`` fetches current metadata before merging and preserves
 existing field settings, such as units and dropdown choices.
 
+Manage steps by ID
+------------------
+
+Both experiments and resources support these methods in eLabLink 1.1.
+Use the numeric IDs from ``steps_by_id`` to distinguish repeated labels.
+For example, on a new record with an empty list of steps, run the following
+once with ``record`` set to your experiment or resource.
+
+.. code-block:: python
+
+   align = record.add_step("Align", checked=True)
+   acquire = record.add_step("Acquire spectrum")
+   edited = record.update_step(align.ID, text="Align laser")
+   assert edited.status and edited.ID == align.ID
+   record.update_step(acquire.ID, checked=True)
+   ordered = record.reorder_steps([acquire.ID, align.ID])
+   removed = record.delete_step(align.ID)
+   print(removed.ID, removed.text)
+
+An edit preserves the position and any omitted fields. A missing step
+raises an error on update and returns ``None`` on deletion. Changing a
+checkbox uses eLabFTW's completion action, which clears that step's
+deadline and reminder. To reorder, supply every current ID exactly once,
+keeping each step in its original group. eLabFTW 6.1+ supports this
+without deleting steps. Upgrade an older server to enable reordering.
+
+To combine changes, keep the same request ID and operations until the
+batch finishes. Continuing the example above, only ``acquire`` remains.
+
+.. code-block:: python
+
+   plan = [
+       {"op": "create", "ref": "plot", "text": "Plot spectrum"},
+       {"op": "update", "step_id": acquire.ID, "text": "Acquire reference"},
+       {"op": "reorder", "step_ids": ["plot", acquire.ID]},
+   ]
+   result = record.bulk_update_steps(plan, request_id="spectrum-run-42")
+   print(result["status"], result["results"])
+
+Use ``{"op": "delete", "step_id": ...}`` to remove a step. Each update
+requires ``text``, ``checked`` or both. An optional unique ``ref`` names a
+new step for subsequent ordering in the same batch. Edits reject a pipe
+character because eLabFTW strips it. Validation runs before any writes.
+
+The API processes writes separately. A failure stops the batch and reports
+the outcome of each operation, including skipped ones. Retry on the same
+computer under the same user and API key. Keep the local receipts in
+``~/.elablink/step-requests/`` for as long as a request may be retried.
+These contain IDs, progress and a digest. A completed retry returns the
+original receipt. If a creation has an ``uncertain`` result, refresh the
+record and inspect its steps before planning any remaining work. eLabLink
+will not repeat a creation whose server ID could not be confirmed.
+
 Create a resource
 -----------------
 

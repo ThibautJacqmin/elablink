@@ -1,11 +1,12 @@
 """Sphinx documentation for eLabLink, by Thibaut Jacqmin."""
 
 from pathlib import Path
+from runpy import run_path
 
 project = "eLabLink"
 author = "Thibaut Jacqmin"
 copyright = "2026, Thibaut Jacqmin"
-release = "1.0.0"
+release = run_path(str(Path(__file__).resolve().parents[1] / "elablink" / "_version.py"))["__version__"]
 
 extensions = ["sphinx.ext.autodoc", "sphinx.ext.napoleon", "sphinx_rtd_theme"]
 autodoc_mock_imports = ["labmate"]
