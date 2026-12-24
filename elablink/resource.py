@@ -26,7 +26,7 @@ class Resource(Experiment):
         if title:
             return title
         value = self._data.get("category")
-        return str(value) if value is not None else None
+        return None if value in (None, 0, "0") else str(value)
 
     @category.setter
     def category(self, category_name: str | int):

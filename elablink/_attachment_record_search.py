@@ -3,7 +3,6 @@
 import json
 
 from ._attachment_store import _REQUEST_TIMEOUT
-from .client import _api_type
 
 
 def _read_rows(method, *args, **kwargs):
@@ -25,9 +24,7 @@ def filter_choices(client, entity_type):
         read_categories = client.categories.read_team_experiments_categories
         read_statuses = client.statuses.read_team_experiments_status
     elif entity_type == "items":
-        # /items_types contains resource templates. Filters use team category IDs.
-        api = _api_type("ResourceCategoriesApi", "ResourcesCategoriesApi")(client.api_client)
-        read_categories = api.read_team_resources_categories
+        read_categories = client.resource_categories.read_team_resources_categories
         read_statuses = client.resource_statuses.read_team_items_status
     else:
         raise ValueError(f"Unsupported attachment record type: {entity_type}")

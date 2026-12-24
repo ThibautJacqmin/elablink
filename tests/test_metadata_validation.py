@@ -27,7 +27,7 @@ class ChoiceValidationTests(unittest.TestCase):
             SimpleNamespace(title="Completed", id=6),
         ]
         client.resource_categories = Mock()
-        client.resource_categories.read_items_types.return_value = [
+        client.resource_categories.read_team_resources_categories.return_value = [
             SimpleNamespace(title="Lasers", id=8)
         ]
         client.resource_statuses = Mock()

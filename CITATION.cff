@@ -5,8 +5,8 @@ title: "eLabLink: Python helpers for eLabFTW and Labmate acquisition"
 authors:
   - family-names: Jacqmin
     given-names: Thibaut
-version: 1.1.0
-date-released: 2026-12-17
+version: 1.2.0
+date-released: 2026-12-24
 license: MIT
 repository-code: "https://github.com/ThibautJacqmin/eLabLink"
 url: "https://github.com/ThibautJacqmin/eLabLink"

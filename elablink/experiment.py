@@ -788,6 +788,26 @@ class Experiment:
         self.api.tags.post_tag(self.entity_type, self.ID, body={"tag": tag})
         self._load()
 
+    def list_tags(self) -> list[dict]:
+        """Read the current record's tag IDs and names directly from eLabFTW."""
+        from ._tags import list_record_tags
+
+        return list_record_tags(self.api, self.entity_type, self.ID)
+
+    def remove_tag(self, tag: str) -> dict:
+        """Detach one existing team tag by exact name and keep the shared definition."""
+        from ._tags import remove_tag
+
+        return remove_tag(self, tag)
+
+    def update_tags(
+        self, *, add: list[str] | None = None, remove: list[str] | None = None
+    ) -> dict:
+        """Validate all tag changes, preserve other tags and report each result."""
+        from ._tags import update_tags
+
+        return update_tags(self, add, remove)
+
     def has_tag(self, tag_name: str) -> bool:
         """Return True if a tag is present on the experiment."""
         return tag_name in self.tags
@@ -815,6 +835,8 @@ class Experiment:
         if category_title:
             return category_title
         category_id = self._data.get("category")
+        if category_id in (None, 0, "0"):
+            return None
         try:
             resolved = self._resolve_name_from_dict(
                 self._category_values(), category_id
@@ -823,7 +845,7 @@ class Experiment:
             resolved = None
         if resolved:
             return resolved
-        return str(category_id) if category_id is not None else None
+        return str(category_id)
 
     @category.setter
     def category(self, category_name: str | int):
@@ -833,6 +855,23 @@ class Experiment:
             InvalidCategory,
         )
         self._sync({"category": category_id})
+
+    def _clear_choice(self, field: str) -> bool:
+        """Clear one classification without modifying its shared team definition."""
+        current = self._load()
+        if field not in current:
+            raise RuntimeError(f"The record did not include its {field}. No change was made.")
+        if current[field] in (None, 0, "0"):
+            return False
+        # eLabFTW v2 converts zero to NULL for category and status.
+        self._sync({field: 0})
+        if field not in self._data or self._data[field] not in (None, 0, "0"):
+            raise RuntimeError(f"Unable to verify that the record's {field} was cleared. Refresh before retrying.")
+        return True
+
+    def clear_category(self) -> bool:
+        """Remove the record's category. Return False if already uncategorized."""
+        return self._clear_choice("category")
 
     @property
     def available_tags(self) -> dict[str, int]:
@@ -953,13 +992,15 @@ class Experiment:
         if status_title:
             return status_title
         status_id = self._data.get("status")
+        if status_id in (None, 0, "0"):
+            return None
         try:
             resolved = self._resolve_name_from_dict(self._status_values(), status_id)
         except Exception:
             resolved = None
         if resolved:
             return resolved
-        return str(status_id) if status_id is not None else None
+        return str(status_id)
 
     @status.setter
     def status(self, status_name: str | int):
@@ -969,6 +1010,10 @@ class Experiment:
             InvalidStatus,
         )
         self._sync({"status": status_id})
+
+    def clear_status(self) -> bool:
+        """Remove the record's status. Return False if already unset."""
+        return self._clear_choice("status")
 
     @property
     def creation_date(self):
@@ -1093,12 +1138,21 @@ class Experiment:
             if kind == "experiments"
             else api.read_entity_items_links
         )
-        links = reader(self.entity_type, self.ID) or []
+        if isinstance(api, (ep.LinksToExperimentsApi, ep.LinksToItemsApi)):
+            # Validate target IDs before the SDK has a chance to coerce them.
+            links = _read_sdk_json(reader(self.entity_type, self.ID, _preload_content=False))
+        else:
+            links = reader(self.entity_type, self.ID)
+        if not isinstance(links, list):
+            raise ValueError("Expected an eLabFTW list of links")
         result = set()
         for link in links:
-            value = self._get_attr(link, "entityid", self._get_attr(link, "id"))
-            if value is not None:
-                result.add(int(value))
+            value = self._get_attr(link, "entityid")
+            if isinstance(value, str) and value.isascii() and value.isdecimal():
+                value = int(value)
+            if type(value) is not int or value < 1:
+                raise ValueError(f"Invalid entityid in eLabFTW {kind} links")
+            result.add(value)
         return result
 
     def link_experiment(self, experiment_id: int) -> bool:
@@ -1122,6 +1176,39 @@ class Experiment:
         )
         self._load()
         return True
+
+    def _unlink(self, target_kind: str, target_id: int) -> bool:
+        if self.ID is None:
+            raise DeletedExperiment()
+        if type(self.ID) is not int or self.ID < 1 or type(target_id) is not int or target_id < 1:
+            raise ValueError("Source and target IDs must be positive integers")
+        if target_id not in self._linked_ids(target_kind):
+            return False
+        if target_kind == "experiments":
+            delete = self.api.experiment_links.delete_entity_experiments_link
+        else:
+            api = self.api.item_links
+            # The item DELETE operation ID in the 6.1 API spec spells it 'entitiy'.
+            delete = getattr(api, "delete_entity_items_link", None) or api.delete_entitiy_items_link
+        try:
+            delete(self.entity_type, self.ID, target_id)
+        except ep.rest.ApiException as exc:
+            if exc.status == 404 and target_id not in self._linked_ids(target_kind):
+                self._cache = None
+                return False
+            raise
+        self._cache = None
+        if target_id in self._linked_ids(target_kind):
+            raise RuntimeError(f"Could not verify removal of the link to {target_kind}/{target_id}")
+        return True
+
+    def unlink_experiment(self, experiment_id: int) -> bool:
+        """Remove only this outgoing experiment link. Return False if already absent."""
+        return self._unlink("experiments", experiment_id)
+
+    def unlink_resource(self, resource_id: int) -> bool:
+        """Remove only this outgoing resource link. Return False if already absent."""
+        return self._unlink("items", resource_id)
 
     def uploaded_file_url(self, filename: str) -> str:
         """Return the eLabFTW download URL used for an uploaded file."""

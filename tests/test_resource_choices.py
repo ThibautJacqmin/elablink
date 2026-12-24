@@ -11,8 +11,10 @@ from elablink import Client, InvalidCategory, InvalidStatus, Resource
 class ResourceChoiceTests(unittest.TestCase):
     def client(self):
         client = Client.__new__(Client)
+        client._get_team_id = Mock(return_value=4)
+        client.resource_templates = Mock()
         client.resource_categories = Mock()
-        client.resource_categories.read_items_types.return_value = [
+        client.resource_categories.read_team_resources_categories.return_value = [
             SimpleNamespace(title="Lasers", id=3),
             SimpleNamespace(title="Optical tables", id=7),
         ]
@@ -33,34 +35,36 @@ class ResourceChoiceTests(unittest.TestCase):
             patch("elablink.client.resolve_config_path", return_value=Path("unused.conf")),
             patch.object(Client, "_read_configuration_file", return_value={}),
             patch.object(Client, "_api_configuration", new=configure),
-            patch("elablink.client.ep.ItemsTypesResourcesTemplatesApi", create=True) as category_api,
+            patch("elablink.client.ep.ResourceCategoriesApi", create=True) as category_api,
+            patch("elablink.client.ep.ItemsTypesResourcesTemplatesApi", create=True) as template_api,
         ):
             client = Client()
 
         category_api.assert_called_once_with(api_client)
         self.assertIs(client.resource_categories, category_api.return_value)
+        self.assertIs(client.resource_templates, template_api.return_value)
 
-    def test_accessible_category_choices_do_not_use_team_category_endpoint(self):
+    def test_resource_categories_come_from_the_team_and_never_templates(self):
         client = self.client()
-        client._get_team_id = Mock(side_effect=AssertionError("No team lookup needed"))
+        client.resource_templates.read_items_types.return_value = [SimpleNamespace(title="Lasers", id=99)]
         self.assertEqual(
             client.resource_category_dict, {"Lasers": 3, "Optical tables": 7}
         )
-        client.resource_categories.read_items_types.assert_called_once_with()
-        client._get_team_id.assert_not_called()
+        client.resource_categories.read_team_resources_categories.assert_called_once_with(4)
+        client.resource_templates.read_items_types.assert_not_called()
 
     def test_no_accessible_categories_returns_empty_mapping(self):
         client = self.client()
         for response in ([], None):
             with self.subTest(response=response):
-                client.resource_categories.read_items_types.return_value = response
+                client.resource_categories.read_team_resources_categories.return_value = response
                 self.assertEqual(client.resource_category_dict, {})
 
     def test_disabled_resource_features_are_optional(self):
         for response in ([], None):
             with self.subTest(response=response):
                 client = self.client()
-                client.resource_categories.read_items_types.return_value = response
+                client.resource_categories.read_team_resources_categories.return_value = response
                 client._get_team_id = Mock(return_value=1)
                 client.resource_statuses = Mock()
                 client.resource_statuses.read_team_items_status.return_value = response
@@ -94,7 +98,7 @@ class ResourceChoiceTests(unittest.TestCase):
         resource = Resource(client, 17)
         resource.category = 3
         client.items.patch_item.assert_called_once_with(id=17, body={"category": 3})
-        client.resource_categories.read_items_types.assert_called_once_with()
+        client.resource_categories.read_team_resources_categories.assert_called_once_with(4)
 
     def test_unknown_numeric_category_does_not_modify_resource(self):
         for category in (99, "99"):
@@ -118,7 +122,7 @@ class ResourceChoiceTests(unittest.TestCase):
         self.assertIsInstance(resource, Resource)
         self.assertEqual(resource.ID, 17)
         client.items.post_item_with_http_info.assert_called_once_with(
-            body={"category_id": 3}
+            body={"category": 3}
         )
         client.items.patch_item.assert_called_once_with(
             id=17, body={"title": "Blue laser", "category": 3}
@@ -130,12 +134,12 @@ class ResourceChoiceTests(unittest.TestCase):
                 client = self.client()
                 client.create_resource("Blue laser", category=category)
                 client.items.post_item_with_http_info.assert_called_once_with(
-                    body={"category_id": 3}
+                    body={"category": 3}
                 )
                 client.items.patch_item.assert_called_once_with(
                     id=17, body={"title": "Blue laser", "category": 3}
                 )
-                client.resource_categories.read_items_types.assert_called_once_with()
+                client.resource_categories.read_team_resources_categories.assert_called_once_with(4)
 
     def test_unknown_numeric_category_is_rejected_before_resource_creation(self):
         for category in (99, "99"):
@@ -151,7 +155,7 @@ class ResourceChoiceTests(unittest.TestCase):
         client.create_resource("Blue laser")
         client.items.post_item_with_http_info.assert_called_once_with(body={})
         client.items.patch_item.assert_called_once_with(id=17, body={"title": "Blue laser"})
-        client.resource_categories.read_items_types.assert_not_called()
+        client.resource_categories.read_team_resources_categories.assert_not_called()
 
     def test_unknown_name_is_rejected_before_resource_creation(self):
         client = self.client()

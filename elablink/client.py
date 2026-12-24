@@ -11,13 +11,13 @@ and templates.
 import elabapi_python as ep
 from functools import wraps
 from inspect import signature
-import json
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
 import warnings
 from urllib3.exceptions import InsecureRequestWarning
 from .config import resolve_config_path
+from ._classifications import create_definition
 from .experiment import Experiment
 from .resource import Resource
 from .exceptions import (
@@ -68,6 +68,9 @@ class Client:
             "ExperimentCategoriesApi", "ExperimentsCategoriesApi"
         )(self.api_client)
         self.resource_categories = _api_type(
+            "ResourceCategoriesApi", "ResourcesCategoriesApi"
+        )(self.api_client)
+        self.resource_templates = _api_type(
             "ItemsTypesResourcesTemplatesApi", "ItemsTypesApi"
         )(self.api_client)
         self.statuses = _api_type(
@@ -195,7 +198,7 @@ class Client:
             )
         body = {}
         if category_id is not None:
-            body["category_id"] = int(category_id)
+            body["category"] = int(category_id)
         _, _, headers = self.items.post_item_with_http_info(body=body)
         resource_id = int(headers["Location"].rstrip("/").split("/")[-1])
         resource = Resource(self, resource_id)
@@ -336,15 +339,31 @@ class Client:
     @property
     def tag_dict(self) -> dict[str, int]:
         """Return existing tag names and IDs from the selected team."""
-        # The generated client declares a single tag, but this endpoint returns a list.
-        response = self.team_tags.read_team_tags(
-            self._get_team_id(), _preload_content=False
-        )
-        try:
-            tags = json.loads(response.data)
-        finally:
-            response.release_conn()
-        return {tag["tag"]: int(tag["id"]) for tag in tags}
+        return {row["tag"]: row["id"] for row in self.list_team_tags()}
+
+    def list_team_tags(self) -> list[dict]:
+        """List team tags with stable IDs and usage counts when available."""
+        from ._tags import list_team_tags
+
+        return list_team_tags(self)
+
+    def create_tag(self, tag: str) -> dict:
+        """Create a shared team tag, or return an existing exact match."""
+        from ._tags import create_tag
+
+        return create_tag(self, tag)
+
+    def rename_tag(self, tag_id: int, tag: str, *, expected_tag: str | None = None) -> dict:
+        """Rename a team tag everywhere. Set expected_tag to guard against a stale name."""
+        from ._tags import rename_tag
+
+        return rename_tag(self, tag_id, tag, expected_tag)
+
+    def delete_tag(self, tag_id: int, *, expected_tag: str) -> dict:
+        """Delete a shared definition and all uses. For one record use record.remove_tag."""
+        from ._tags import delete_tag
+
+        return delete_tag(self, tag_id, expected_tag)
 
     @property
     def category_dict(self) -> dict[str, int]:
@@ -357,8 +376,42 @@ class Client:
     @property
     def resource_category_dict(self) -> dict[str, int]:
         """Return resource categories, or an empty dictionary when none are available."""
-        categories = self.resource_categories.read_items_types() or []
+        categories = self.resource_categories.read_team_resources_categories(self._get_team_id()) or []
         return {category.title: category.id for category in categories}
+
+    def create_category(
+        self, kind: str, name: str, *, color: str = "3f6b85", color_fg: str = "ffffff"
+    ) -> dict:
+        """Create a team category for 'experiment' or 'resource', or reuse an exact match.
+
+        Colours are six hex digits with an optional leading #. Existing definitions
+        retain their colours. The result includes the ID, title, colours and created flag.
+        """
+        if kind == "experiment":
+            read = self.categories.read_team_experiments_categories
+            post = self.categories.post_team_one_expcat_with_http_info
+        elif kind == "resource":
+            read = self.resource_categories.read_team_resources_categories
+            post = self.resource_categories.post_team_one_rescat_with_http_info
+        else:
+            raise ValueError("kind must be 'experiment' or 'resource'")
+        return create_definition(self, read, post, name, color=color, color_fg=color_fg)
+
+    def create_status(self, kind: str, name: str, *, color: str = "3f6b85") -> dict:
+        """Create a team status for 'experiment' or 'resource', or reuse an exact match.
+
+        The result includes the ID, title, colour and created flag. Supplying another
+        colour for an existing name does not modify that status.
+        """
+        if kind == "experiment":
+            read = self.statuses.read_team_experiments_status
+            post = self.statuses.post_team_one_expstatus_with_http_info
+        elif kind == "resource":
+            read = self.resource_statuses.read_team_items_status
+            post = self.resource_statuses.post_team_one_resstat_with_http_info
+        else:
+            raise ValueError("kind must be 'experiment' or 'resource'")
+        return create_definition(self, read, post, name, color=color)
 
     @property
     def status_dict(self) -> dict[str, int]:
@@ -410,6 +463,58 @@ class Client:
             )
         self._team_id = int(team_id)
         return self._team_id
+
+    def list_unfinished_steps(
+        self, *, scope: str = "user", kind: str | None = None
+    ) -> list[dict]:
+        """List open steps on owned records or readable records of the current team.
+
+        Set scope to "user" (default) or "team". Optionally filter by kind
+        ("experiment" or "resource"). Each row contains kind, record_id, title,
+        step_id and text. IDs are local to the corresponding record kind.
+        """
+        from .experiment import _read_sdk_json
+
+        if scope not in ("user", "team"):
+            raise ValueError("scope must be 'user' or 'team'")
+        if kind not in (None, "experiment", "resource"):
+            raise ValueError("kind must be 'experiment', 'resource' or None")
+        # 6.1 returns a single object and [id, body] pairs. The generated SDK
+        # expects an array of objects with string steps and loses the step IDs.
+        response = ep.UnfinishedStepsApi(self.api_client).read_unfinished_steps(
+            scope=scope, _preload_content=False
+        )
+        data = _read_sdk_json(response)
+        if isinstance(data, dict):
+            data = [data]
+        if not isinstance(data, list):
+            raise ValueError("Invalid eLabFTW unfinished step response")
+
+        rows = []
+        for section in data:
+            for key, type_name in (("experiments", "experiment"), ("items", "resource")):
+                if kind is not None and kind != type_name:
+                    continue
+                if not isinstance(section, dict) or not isinstance(section.get(key), list):
+                    raise ValueError(f"Expected unfinished step records for {key}")
+                for record in section[key]:
+                    if (not isinstance(record, dict) or type(record.get("id")) is not int
+                            or record["id"] < 1 or not isinstance(record.get("title"), str)
+                            or not isinstance(record.get("steps"), list)):
+                        raise ValueError(f"Invalid record in eLabFTW unfinished steps for {key}")
+                    for pair in record["steps"]:
+                        if not isinstance(pair, list) or len(pair) != 2 or not isinstance(pair[1], str):
+                            raise ValueError("Expected an unfinished step ID and text")
+                        step_id, text = pair
+                        if isinstance(step_id, str) and step_id.isascii() and step_id.isdecimal():
+                            step_id = int(step_id)
+                        if type(step_id) is not int or step_id < 1:
+                            raise ValueError("Invalid unfinished step ID")
+                        rows.append({
+                            "kind": type_name, "record_id": record["id"], "title": record["title"],
+                            "step_id": step_id, "text": text,
+                        })
+        return rows
 
     def _get_template_id(self, name: str) -> Optional[int]:
         """Resolve an experiment template by name to its ID."""

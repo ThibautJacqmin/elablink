@@ -54,6 +54,7 @@ class SearchTests(unittest.TestCase):
 
     def test_team_resource_options_use_categories_not_templates(self):
         api = self.client.api_client
+        self.client.resource_categories = _api_type("ResourceCategoriesApi", "ResourcesCategoriesApi")(api)
         self.client.resource_statuses = _api_type("ResourceStatusApi", "ResourcesStatusApi")(api)
         self.client.team_tags = ep.TeamTagsApi(api)
         self.responses = [[{"id": 4, "title": "Cryostat", "color": "abcdef"}],

@@ -1,6 +1,24 @@
 eLabLink release notes
 =====================
 
+1.2.0 (2026-12-24)
+------------------
+
+* List, create and rename team tags. Deleting a team tag requires its ID
+  and current name. Use ``remove_tag()`` to detach a tag from one record or
+  ``update_tags()`` to add and remove several tags. On eLabFTW 6.1.2, a
+  record and a template can share the same numeric ID. eLabLink blocks
+  removal when it cannot rule out removing the same tag elsewhere.
+* Create categories and statuses for experiments and resources. Clear a
+  record's category or status while keeping the team's shared choices.
+  Resource category lookup now reads the team's category list. Python
+  code using the low-level template API should use
+  ``client.resource_templates.read_items_types()``.
+* List unfinished steps across your own records or the team's readable
+  records. Filter by experiment or resource and use the returned step IDs.
+* Remove an outgoing link with ``unlink_experiment()`` or
+  ``unlink_resource()``. Both records and any reverse link remain intact.
+
 1.1.0 (2026-12-17)
 ------------------
 

@@ -21,7 +21,8 @@ Create an experiment
 ``Experiment()`` also works and starts with the title ``Untitled experiment``. Give each new experiment a meaningful title if unique titles are enabled in the configuration file.
 
 ``main_text`` and its alias ``body`` replace the main text.
-Tags must already exist on your server; ``experiment.available_tags`` lists the choices.
+``add_tag()`` accepts an existing team tag by exact name.
+See `Manage tags on one record or across the team`_ to create a tag.
 
 
 Edit properties and custom fields
@@ -58,7 +59,7 @@ existing field settings, such as units and dropdown choices.
 Manage steps by ID
 ------------------
 
-Both experiments and resources support these methods in eLabLink 1.1.
+Both experiments and resources support these methods from eLabLink 1.1 onward.
 Use the numeric IDs from ``steps_by_id`` to distinguish repeated labels.
 For example, on a new record with an empty list of steps, run the following
 once with ``record`` set to your experiment or resource.
@@ -170,7 +171,82 @@ integer ID. To use an existing experiment template:
        "Another calibration", template_name="Your template name"
    )
 
-There is no resource-template helper.
+From eLabLink 1.2, ``client.resource_category_dict`` reads the team's resource
+categories. To list resource templates through the underlying API, use
+``client.resource_templates.read_items_types()``. Templates and categories
+have separate IDs.
+
+Manage tags on one record or across the team
+--------------------------------------------
+
+Use the ``client``, ``experiment`` and ``laser`` objects from the previous
+example. The following calls only read tags.
+
+.. code-block:: python
+
+   print(client.list_team_tags())   # IDs, names and usage counts when available
+   print(experiment.list_tags())    # IDs and names on this experiment
+
+Creating a team tag makes it available to everyone on the team. An exact
+match reuses the existing tag. The following example changes tags on one
+experiment, assuming the team already has a tag named ``pending``.
+
+.. code-block:: python
+
+   tag = client.create_tag("calibrated")
+   result = experiment.update_tags(add=[tag["tag"]], remove=["pending"])
+   print(result["status"], result["results"])
+
+``update_tags()`` validates the whole request and keeps unrelated tags.
+The server applies changes separately. If a change fails, inspect the
+results and refresh the tag list before retrying. To detach just one tag,
+use ``experiment.remove_tag("pending")``.
+
+.. warning::
+
+   On eLabFTW 6.1.2, removing a tag can also affect another record or
+   template with the same numeric ID and tag. eLabLink stops if it finds
+   such a match or cannot safely check for one. Keep the tag in place
+   until the server can restrict removal to the intended record type.
+
+Renaming or deleting a team tag affects **every use**. Review the ID and
+current name first. Pass ``expected_tag`` to guard against a stale name,
+for example ``client.rename_tag(tag_id, "aligned", expected_tag="align")``.
+The guard is mandatory for ``client.delete_tag(tag_id, expected_tag="align")``.
+These operations require the appropriate eLabFTW permissions.
+
+Create and assign categories and statuses
+-----------------------------------------
+
+The team maintains separate choices for ``"experiment"`` and ``"resource"``.
+The following example creates or reuses two shared choices, then assigns
+them to the laser. Existing choices keep their colours.
+
+.. code-block:: python
+
+   category = client.create_category("resource", "Lasers", color="#285F80", color_fg="#FFFFFF")
+   status = client.create_status("resource", "Available", color="#16714F")
+   laser.category = category["id"]
+   laser.status = status["id"]
+
+Call ``laser.clear_category()`` or ``laser.clear_status()`` to clear one
+assignment. Both return ``False`` if already clear. The team definitions
+remain available to other records.
+
+Find unfinished steps
+---------------------
+
+``client.list_unfinished_steps()`` lists unfinished steps on experiments and
+resources you own. To review the experiments you can read across the team,
+request team scope and filter by kind.
+
+.. code-block:: python
+
+   for step in client.list_unfinished_steps(scope="team", kind="experiment"):
+       print(step["record_id"], step["title"], step["step_id"], step["text"])
+
+Use ``kind="resource"`` for resources or omit ``kind`` for both. Keep the
+record kind with each ID because resource and experiment IDs can overlap.
 
 Transfer ownership
 ------------------
@@ -235,6 +311,12 @@ purpose.
 With the optional desktop browser installed, ``experiment.browse_relationships()``
 opens the interactive diagram in a separate window. Resources have the same
 two methods. See :doc:`attachment_browser`.
+
+To remove the link from the experiment to the laser, call
+``experiment.unlink_resource(laser.ID)``. To remove the reverse link,
+call ``laser.unlink_experiment(experiment.ID)``. Each call removes only the
+specified outgoing link and returns ``False`` if it was already absent.
+Both records remain in eLabFTW.
 
 Attach a file
 -------------

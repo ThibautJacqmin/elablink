@@ -214,10 +214,16 @@ class MetadataValidationTests(unittest.TestCase):
 
 
 class CleanupContractTests(unittest.TestCase):
-    def test_tag_removal_is_not_part_of_either_entity_api(self):
+    def test_record_tag_removal_is_targeted_and_never_implicitly_clears_all(self):
         for entity_class in (Experiment, Resource):
             with self.subTest(entity=entity_class.__name__):
-                self.assertFalse(hasattr(entity_class, "remove_tag"))
+                api = Mock()
+                record = entity_class(api, 17)
+                with self.assertRaises(ValueError):
+                    record.remove_tag("")
+                api.tags.delete_tag.assert_not_called()
+                api.tags.patch_tag.assert_not_called()
+                api.team_tags.delete_team_tag.assert_not_called()
                 self.assertFalse(hasattr(entity_class, "clear_tags"))
         self.assertTrue(issubclass(elablink.InvalidTag, elablink.ELabError))
         self.assertIn("InvalidTag", elablink.__all__)
