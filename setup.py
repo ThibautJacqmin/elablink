@@ -24,6 +24,7 @@ setup(
     python_requires=">=3.10",
     install_requires=[
         "elabapi-python>=6.0.1,<7",
+        "markdown-it-py>=3,<5",
         "urllib3",
         "tomli; python_version < '3.11'",
     ],

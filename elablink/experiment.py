@@ -9,6 +9,7 @@ remote eLabFTW experiments and their attachments, tags, steps, and comments.
 
 from __future__ import annotations
 
+from . import _body
 from .exceptions import (
     InvalidStatus, InvalidCategory, InvalidTag, DeletedExperiment,
     OwnershipTransferError,
@@ -984,6 +985,90 @@ class Experiment:
     @body.setter
     def body(self, value: str):
         self.main_text = value
+
+    def body_outline(self) -> dict:
+        """Read the current format, version and ordered sections, paragraphs and tables.
+
+        Block IDs are local to this snapshot. Refresh the outline after any save.
+        """
+        return _body.outline(self)
+
+    def get_body_block(self, block_id: str, *, expected_version: str) -> dict:
+        """Read one block from a matching outline, including descendants and table cells."""
+        return _body.read(self, block_id, expected_version)
+
+    def replace_section(
+        self, section_id: str, html: str | None = None, *, markdown: str | None = None,
+        include_subsections: bool = False, expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Replace the section introduction while preserving its heading or summary.
+
+        Supply the fragment in the original format. Set include_subsections=True
+        to replace everything up to the end of the selected section.
+        """
+        return _body.edit(self, "replace_section", section_id, expected_version, preview,
+                          html=html, markdown=markdown, include_subsections=include_subsections)
+
+    def rename_heading(
+        self, section_id: str, text: str, *, expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Rename a heading or accordion summary, preserving the section contents."""
+        return _body.edit(self, "rename_heading", section_id, expected_version, preview, text=text)
+
+    def insert_section(
+        self, block_id: str, title: str, html: str | None = None, *, markdown: str | None = None,
+        level: int = 2, accordion: bool = False, position: str = "after",
+        expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Insert a heading and content before or after a block, or at ID 'end'.
+
+        Levels run from 1 to 6. HTML records can use an eLabFTW accordion.
+        """
+        return _body.edit(self, "insert_section", block_id, expected_version, preview,
+                          title=title, html=html, markdown=markdown, level=level,
+                          accordion=accordion, position=position)
+
+    def replace_text(
+        self, block_id: str, old: str, new: str, *, expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Replace one unique literal match, without editing attributes or crossing markup."""
+        return _body.edit(self, "replace_text", block_id, expected_version, preview, old=old, new=new)
+
+    def replace_paragraph(
+        self, paragraph_id: str, html: str | None = None, *, markdown: str | None = None,
+        expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Replace the contents of a paragraph. For HTML supply inline markup without p tags."""
+        return _body.edit(self, "replace_paragraph", paragraph_id, expected_version, preview,
+                          html=html, markdown=markdown)
+
+    def insert_paragraph(
+        self, block_id: str, text: str, *, position: str = "after",
+        expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Insert a plain text paragraph before or after the selected block."""
+        return _body.edit(self, "insert_paragraph", block_id, expected_version, preview,
+                          text=text, position=position)
+
+    def delete_body_block(
+        self, block_id: str, *, expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Remove one paragraph, table or complete section including its descendants."""
+        return _body.edit(self, "delete_body_block", block_id, expected_version, preview)
+
+    def update_table_cell(
+        self, table_id: str, row: int, column: int, text: str, *,
+        expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Set a cell's plain text using one-based row and column, including headers."""
+        return _body.edit(self, "update_table_cell", table_id, expected_version, preview,
+                          row=row, column=column, text=text)
+
+    def add_table_row(
+        self, table_id: str, values: list[str], *, expected_version: str, preview: bool = False,
+    ) -> dict:
+        """Append a row to a rectangular table. Supply one plain string per column."""
+        return _body.edit(self, "add_table_row", table_id, expected_version, preview, values=values)
 
     @property
     def status(self):

@@ -21,6 +21,8 @@ Create an experiment
 ``Experiment()`` also works and starts with the title ``Untitled experiment``. Give each new experiment a meaningful title if unique titles are enabled in the configuration file.
 
 ``main_text`` and its alias ``body`` replace the main text.
+Use :doc:`body_editing` to preview a change to an individual section,
+accordion, paragraph or table.
 ``add_tag()`` accepts an existing team tag by exact name.
 See `Manage tags on one record or across the team`_ to create a tag.
 

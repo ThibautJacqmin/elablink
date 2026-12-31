@@ -1,6 +1,15 @@
 eLabLink release notes
 =====================
 
+1.3.0 (2026-12-31)
+------------------
+
+* Preview and edit sections, headings, accordions, paragraphs and tables
+  on experiments and resources. The editor checks the body version before
+  saving and verifies the returned content.
+* Preserve each record's original HTML or Markdown format. Markdown support
+  uses markdown-it-py to locate headings, paragraphs and pipe tables.
+
 1.2.0 (2026-12-24)
 ------------------
 

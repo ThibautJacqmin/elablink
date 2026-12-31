@@ -55,6 +55,7 @@ Previously saved data/code can also be retrieved from eLabFTW and reopened for f
    Overview <self>
    installation
    experiments_and_resources
+   body_editing
 
 .. toctree::
    :hidden:
