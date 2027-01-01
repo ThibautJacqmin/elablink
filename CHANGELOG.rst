@@ -1,6 +1,22 @@
 eLabLink release notes
 =====================
 
+1.4.0 (2027-01-01)
+------------------
+
+* Search and page through sections, nested lists, images and rich tables
+  on experiments and resources. Read individual fields and raw HTML cells.
+* Insert figures and attachment links by upload ID. Move complete subtrees,
+  edit rich cells and rows, audit links and optionally repair references
+  when replacing an attachment.
+* Preview up to 50 operations against one outline, then save them with one
+  body update. Results include selector changes and read-back verification.
+* Inspect compact state, compare server revisions or observed versions,
+  restore main text and guard retries of appends and comments. An optional
+  edit reason is recorded as a separate comment.
+* HTML outlines now classify image-only paragraphs as images. Refresh old
+  selectors after upgrading. See the body workflows guide for API limits.
+
 1.3.0 (2026-12-31)
 ------------------
 

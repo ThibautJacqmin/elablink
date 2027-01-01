@@ -5,6 +5,7 @@ move text between siblings, which would make an offset-based edit unsafe.
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 from dataclasses import dataclass, field
 from html import escape, unescape
 from html.parser import HTMLParser
@@ -18,6 +19,8 @@ _INLINE = set("a abbr b bdi bdo br cite code del em i img ins kbd mark q s samp 
               "span strike strong sub sup time u var wbr".split())
 _CELL_WRAPPERS = set("b code em i mark p s small span strong sub sup u".split())
 _ENTITY = re.compile(r"&(?:#[xX][0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]+);")
+_MATH = re.compile(r"\\[(\[]|\$\$|(?<!\\)\$(?=[^\s$])[^$\r\n]+\$")
+_LISTS = {"ul", "ol"}
 
 
 @dataclass(eq=False)
@@ -126,21 +129,24 @@ def plain(value: str) -> str:
 
 
 def _runs(node, source):
-    """Yield visible text runs with their original offsets. Never edit attributes."""
+    """Yield raw text and offsets. A visual line break has no editable text range."""
     if node.tag in _OPAQUE or node.tag == "#comment":
+        return
+    if node.tag == "br":
+        yield None, "\n"
         return
     cursor = node.inner
     for child in node.children:
         if cursor < child.start:
-            yield cursor, child.start
+            yield cursor, source[cursor:child.start]
         yield from _runs(child, source)
         cursor = child.end
     if cursor < node.close:
-        yield cursor, node.close
+        yield cursor, source[cursor:node.close]
 
 
 def text(node, source):
-    return "".join(unescape(source[a:b]) for a, b in _runs(node, source))
+    return "".join(unescape(raw) for _, raw in _runs(node, source))
 
 
 def _bounds(raw, first, last):
@@ -177,20 +183,22 @@ def text_edit(node, source, old, new):
     if not isinstance(old, str) or not old:
         raise ValueError("Supply nonempty text to find.")
     replacement = plain(new)
-    found = None
-    for a, b in _runs(node, source):
-        raw = source[a:b]
+    visible = text(node, source)
+    first = visible.find(old)
+    if first < 0:
+        raise ValueError("No exact match. Check spelling and formatting boundaries.")
+    if visible.find(old, first + 1) >= 0:
+        raise ValueError("match_not_unique: choose a smaller block or a longer match.")
+    for a, raw in _runs(node, source):
+        if a is None:
+            continue
         decoded = unescape(raw)
         index = decoded.find(old)
         if index < 0:
             continue
-        if found is not None or decoded.find(old, index + 1) >= 0:
-            raise ValueError("The text occurs more than once. Choose a smaller block or a longer match.")
         start, end = _bounds(raw, index, index + len(old))
-        found = a + start, a + end, replacement if new != old else raw[start:end]
-    if found is None:
-        raise ValueError("No exact match within one text node. Check spelling and formatting boundaries.")
-    return found
+        return a + start, a + end, replacement if new != old else raw[start:end]
+    raise ValueError("match_spans_formatting: choose text within a single formatting run.")
 
 
 def simple_edit(node, source, value):
@@ -212,7 +220,7 @@ def simple_edit(node, source, value):
 
 @dataclass
 class Block:
-    """A paragraph, table or section bounded by sibling headings or its container."""
+    """Source span and hierarchy of a selectable unit within a document."""
 
     id: str
     type: str
@@ -222,6 +230,8 @@ class Block:
     title: Node | None = None
     level: int | None = None
     intro_end: int | None = None
+    image: Node | None = None
+    item_index: int | None = None
 
     @property
     def accordion(self):
@@ -232,23 +242,52 @@ class Block:
         return self.node.close if self.accordion else self.end
 
 
-def index(root):
+def _image(node, source):
+    """Classify a sole image inside a paragraph or a figure, including linked images."""
+    photos = [child for child in node.walk() if child.tag == "img"]
+    if len(photos) != 1 or (node.tag == "p" and text(node, source).strip()):
+        return None
+    return photos[0]
+
+
+def _image_width(image):
+    """Prefer a CSS width over the legacy attribute. Keep relative units explicit."""
+    width = image.attrs.get("width") or ""
+    for property_value in (image.attrs.get("style") or "").split(";"):
+        key, sep, value = property_value.partition(":")
+        if sep and key.strip().lower() == "width":
+            width = value.split("!", 1)[0].strip()
+    pixels = re.fullmatch(r"\s*(\d{1,9})(?:px)?\s*", width, re.I)
+    return int(pixels[1]) if pixels else width or None
+
+
+def index(root, source):
     """Build a flat outline and keep heading boundaries local to their HTML container."""
     blocks = {}
-    counts = {"section": 0, "table": 0, "paragraph": 0}
+    counts = {}
 
     def add(kind, node, parent, **kwargs):
-        counts[kind] += 1
-        key = kind[0] + str(counts[kind])
+        prefix = {"list_item": "i", "image": "g"}.get(kind, kind[0])
+        # Preserve the pN sequence of earlier clients for image-only paragraphs.
+        if node.tag == "p":
+            prefix = "p"
+        counts[prefix] = counts.get(prefix, 0) + 1
+        key = prefix + str(counts[prefix])
         block = Block(key, kind, node, parent.id if parent else None, node.end, **kwargs)
         blocks[key] = block
         return block
 
-    def scan(container, outer=None, skip=None):
+    def scan(container, outer=None, skip=None, *, lists_only=False):
         stack = []
         for child in container.children:
             tag = child.tag
             if child is skip or tag in _OPAQUE:
+                continue
+            if lists_only and tag not in _LISTS:
+                # Table cells stay independently addressable by row and column.
+                # Expose contained lists without renumbering existing paragraphs.
+                if child.children:
+                    scan(child, outer, lists_only=True)
                 continue
             if tag in _HEADINGS:
                 level = int(tag[1])
@@ -266,7 +305,7 @@ def index(root):
                         raise ValueError("An accordion needs one leading summary.")
                     title = summaries[0]
                     heading = next((c for c in title.children if c.tag in _HEADINGS), None)
-                    depth = int(heading.tag[1]) if heading else (parent.level + 1 if parent else 1)
+                    depth = int(heading.tag[1]) if heading else ((parent.level or 0) + 1 if parent else 1)
                     block = add("section", child, parent, title=title, level=depth)
                     scan(child, block, skip=title)
                 else:
@@ -274,9 +313,18 @@ def index(root):
                     block.end = container.close
                     stack.append(block)
             elif tag == "p":
-                add("paragraph", child, parent)
+                img = _image(child, source)
+                add("image" if img else "paragraph", child, parent, image=img)
+            elif tag in {"img", "figure"} and (img := _image(child, source)):
+                add("image", child, parent, image=img)
+            elif tag in _LISTS:
+                listing = add("list", child, parent)
+                for i, item in enumerate(_items(child), 1):
+                    entry = add("list_item", item, listing, item_index=i)
+                    scan(item, entry, lists_only=lists_only)
             elif tag == "table":
-                add("table", child, parent)
+                table = add("table", child, parent)
+                scan(child, table, lists_only=True)
             elif child.children:
                 previous = parent.intro_end if parent else None
                 scan(child, parent)
@@ -287,37 +335,100 @@ def index(root):
     return blocks
 
 
+def _items(node):
+    """Use direct children only, never count a nested list's items in its parent."""
+    return [child for child in node.children if child.tag == "li"]
+
+
+def _value(text_value, html):
+    """Accept an escaped literal or an explicit inline fragment, never both."""
+    if (text_value is None) == (html is None):
+        raise ValueError("Supply exactly one of text or html.")
+    return plain(text_value) if html is None else fragment(html, inline=True)
+
+
+def _whole(html, tags):
+    """Require one complete replacement element without sibling markup."""
+    root = parse(fragment(html))
+    if len(root.children) != 1 or root.children[0].tag not in tags:
+        raise ValueError("Supply exactly one complete " + " or ".join(sorted(tags)) + " element.")
+    node = root.children[0]
+    if html[:node.start].strip() or html[node.end:].strip():
+        raise ValueError("Unexpected text outside the replacement element.")
+    return node
+
+
+def _list_edit(operation, node, args, html):
+    if operation == "replace_list":
+        replacement = _whole(html, _LISTS)
+        if not _items(replacement) or any(c.tag not in {"li", "#comment"} for c in replacement.children):
+            raise ValueError("The replacement list needs list items.")
+        return node.start, node.end, html
+    if operation == "delete_list_item":
+        return node.start, node.end, ""
+    value = _value(args.get("text"), html)
+    if operation == "insert_list_item":
+        items = _items(node)
+        number = args["index"]
+        if type(number) is not int or not 1 <= number <= len(items) + 1:
+            raise ValueError("Insert at a one-based item index or one past the last item.")
+        at = node.close if number > len(items) else items[number - 1].start
+        return at, at, f"<li>{value}</li>"
+    # Keep nested lists intact when replacing the label of their parent item.
+    stop = next((child.start for child in node.children
+                 if any(n.tag in _LISTS for n in child.walk())), node.close)
+    return node.inner, stop, value
+
+
+def _opening(node, source, tag):
+    """Inherit row styling, never duplicate a document ID or an event handler."""
+    attrs = {k: v for k, v in node.attrs.items() if k != "id" and not k.startswith("on")}
+    if node.tag == tag and attrs == node.attrs:
+        return source[node.start:node.inner]
+    fields = "".join(
+        " " + k + (f'="{escape(v, quote=True)}"' if v is not None else "")
+        for k, v in attrs.items()
+    )
+    return f"<{tag}{fields}>"
+
+
+def _physical_rows(table):
+    """Return original row nodes, never expanding merged cells or nested tables."""
+    for group in table.children:
+        if group.tag in {"thead", "tbody", "tfoot"}:
+            for row in group.children:
+                if row.tag == "tr":
+                    yield group.tag, row
+        elif group.tag == "tr":
+            yield group.tag, group
+
+
+def _cells(row):
+    return [c for c in row.children if c.tag in {"td", "th"}]
+
+
 class Table:
     """Physical row and cell coordinates for one simple, rectangular HTML table."""
 
     def __init__(self, table):
         self.table = table
-        self.rows = []
-        self.bodies = []
-        self.direct = []
         if any(n.tag == "table" and n is not table for n in table.walk()):
             raise ValueError("Nested tables cannot be addressed by row and column.")
-        for group in table.children:
-            if group.tag in {"thead", "tbody", "tfoot"}:
-                if group.tag == "tbody":
-                    self.bodies.append(group)
-                rows = [r for r in group.children if r.tag == "tr"]
-            elif group.tag == "tr":
-                self.direct.append(group)
-                rows = [group]
-            elif group.tag in {"caption", "colgroup", "col", "#comment"}:
-                continue
-            else:
-                raise ValueError("Unexpected content at the top level of the table.")
-            for row in rows:
-                cells = [c for c in row.children if c.tag in {"td", "th"}]
-                if (not cells or len(self.rows) and len(cells) != len(self.rows[0])
-                        or any(c.attrs.get(a, "1") != "1" for c in cells for a in ("colspan", "rowspan"))):
-                    raise ValueError("Use a rectangular table without merged cells.")
-                self.rows.append(cells)
-        if not self.rows or self.direct and self.bodies:
+        allowed = {"thead", "tbody", "tfoot", "tr", "caption", "colgroup", "col", "#comment"}
+        if any(c.tag not in allowed for c in table.children):
+            raise ValueError("Unexpected content at the top level of the table.")
+        self.bodies = [c for c in table.children if c.tag == "tbody"]
+        self.direct = [c for c in table.children if c.tag == "tr"]
+        physical = list(_physical_rows(table))
+        if not physical or self.direct and self.bodies:
             raise ValueError("No unambiguous table grid.")
+        self.groups, self.trs = zip(*physical)
+        self.rows = [_cells(row) for row in self.trs]
         self.width = len(self.rows[0])
+        if (not self.width or any(len(row) != self.width for row in self.rows)
+                or any(cell.attrs.get(a, "1") != "1" for row in self.rows
+                       for cell in row for a in ("colspan", "rowspan"))):
+            raise ValueError("Use a rectangular table without merged cells.")
 
     def cell(self, row, column):
         if (type(row) is not int or type(column) is not int
@@ -325,18 +436,47 @@ class Table:
             raise ValueError("Row and column must be in range, starting at 1 including headers.")
         return self.rows[row - 1][column - 1]
 
-    def append(self, values):
-        if not isinstance(values, list) or len(values) != self.width:
-            raise ValueError(f"Supply a list of {self.width} plain text values.")
-        row = "<tr>" + "".join(f"<td>{plain(v)}</td>" for v in values) + "</tr>"
+    def delete(self, number):
+        """Remove exactly one physical row, preserving adjacent whitespace."""
+        self.cell(number, 1)
+        if len(self.rows) == 1:
+            raise ValueError("To remove the last row, delete or replace the entire table.")
+        row = self.trs[number - 1]
+        return row.start, row.end, ""
+
+    def insert(self, source, values, values_html, index=None):
+        """Insert before a physical row, or append in the body before any footer."""
+        if (values is None) == (values_html is None):
+            raise ValueError("Supply exactly one of values or values_html.")
+        data = values if values is not None else values_html
+        if not isinstance(data, list) or len(data) != self.width:
+            raise ValueError(f"Supply a list of {self.width} strings, one per column.")
+        content = [plain(v) if values is not None else fragment(v, inline=True) for v in data]
+        if index is not None and (type(index) is not int or not 1 <= index <= len(self.rows) + 1):
+            raise ValueError("Insert at a one-based row index or one past the last row.")
         if len(self.bodies) > 1:
-            raise ValueError("Choose a table with just one row group for appending.")
-        if self.bodies:
-            at = self.bodies[0].close
-        elif self.direct:
-            at = self.direct[-1].end
+            raise ValueError("Choose a table with just one body for row insertion.")
+        append = index is None or index > len(self.rows)
+        if not append:
+            at = self.trs[index - 1].start
+            group = self.groups[index - 1]
+        elif self.bodies or self.direct:
+            at = self.bodies[0].close if self.bodies else self.direct[-1].end
+            group = "tbody"
         else:
             at = next((c.start for c in self.table.children if c.tag == "tfoot"), self.table.close)
+            group = "tbody"
+
+        # With no preceding row, use the row being displaced as a template.
+        template = max(0, bisect_left([tr.start for tr in self.trs], at) - 1)
+        cells = self.rows[template]
+        data_row = group != "thead" and all(c.tag == "th" for c in cells)
+        parts = [_opening(self.trs[template], source, "tr")]
+        for cell, value in zip(cells, content):
+            tag = "td" if data_row else cell.tag
+            parts.append(_opening(cell, source, tag) + value + f"</{tag}>")
+        row = "".join(parts) + "</tr>"
+        if append and not (self.bodies or self.direct):
             row = f"<tbody>{row}</tbody>"
         return at, at, row
 
@@ -346,19 +486,39 @@ class HTMLDocument:
 
     def __init__(self, source):
         self.source = source
-        self.blocks = index(parse(source))
+        root = parse(source)
+        self.blocks = index(root, source)
+        # A section may cover dozens of child blocks. Index each feature once,
+        # then test its presence with a range lookup instead of parsing each slice.
+        self.features = {
+            "has_image": [n.start for n in root.walk() if n.tag == "img"],
+            "has_link": [n.start for n in root.walk() if n.tag == "a" and "href" in n.attrs],
+            "has_math": [m.start() for m in _MATH.finditer(source)],
+        }
 
     def _block(self, key, required=None):
         if not isinstance(key, str) or key not in self.blocks:
-            raise ValueError("Unknown block ID. Read the current outline first.")
+            raise ValueError("block_not_found: unknown block ID. Read the current outline first.")
         block = self.blocks[key]
-        if required and block.type != required:
+        if required and block.type != required and not (required == "paragraph" and block.node.tag == "p"):
             raise ValueError(f"Choose a {required} ID from the outline.")
         return block
 
-    def _summary(self, block):
+    def _summary(self, block, text_chars=140):
         label = " ".join(text(block.title or block.node, self.source).split())
-        result = dict(id=block.id, parent=block.parent, type=block.type, text=label[:140])
+        result = dict(id=block.id, parent=block.parent, type=block.type, text=label[:text_chars],
+                      source_length=block.end - block.node.start)
+        for flag, positions in self.features.items():
+            idx = bisect_left(positions, block.node.start)
+            result[flag] = idx < len(positions) and positions[idx] < block.end
+        if block.type == "image":
+            alt = block.image.attrs.get("alt") or ""
+            result.update(src=block.image.attrs.get("src"), width=_image_width(block.image),
+                          alt=alt, text=(label or alt)[:text_chars])
+        if block.type == "list":
+            result.update(ordered=block.node.tag == "ol", items=len(_items(block.node)))
+        if block.type == "list_item":
+            result["index"] = block.item_index
         if block.type == "section":
             result.update(level=block.level, accordion=block.accordion, text=label)
         if block.type == "table":
@@ -370,29 +530,66 @@ class HTMLDocument:
                 result.update(rows=len(table.rows), columns=table.width)
         return result
 
-    def outline(self):
-        return [self._summary(block) for block in self.blocks.values()]
+    def outline(self, text_chars=140):
+        return [self._summary(block, text_chars) for block in self.blocks.values()]
 
     def read(self, key):
         block = self._block(key)
         result = self._summary(block)
         html = self.source[block.node.start:block.end]
         result.update(html=html, text=text(parse(html), html))
-        if block.type == "table" and "table_warning" not in result:
-            table = Table(block.node)
-            result["cells"] = [[text(c, self.source) for c in row] for row in table.rows]
+        if block.type == "table":
+            # Merged tables are still readable by their physical cells. Do not
+            # invent a grid coordinate where rowspan or colspan is ambiguous.
+            rows = [_cells(row) for _, row in _physical_rows(block.node)]
+            result["cells"] = [[text(c, self.source) for c in row] for row in rows]
+            result["cells_html"] = [
+                [self.source[c.inner:c.close] for c in row] for row in rows
+            ]
         return result
+
+    def _anchor(self, block_id, position):
+        if position not in ("before", "after"):
+            raise ValueError("Choose 'before' or 'after'.")
+        if block_id == "end" and position == "after":
+            return len(self.source)
+        block = self._block(block_id)
+        if block.type == "list_item":
+            raise ValueError("Use the whole list as an insertion anchor, or insert a list item.")
+        return block.node.start if position == "before" else block.end
+
+    def _move(self, block_id, target_block_id, position):
+        """Rotate untouched source slices. No reparsing or reformatting during movement."""
+        moving = self._block(block_id)
+        if moving.type == "list_item":
+            raise ValueError("Move the whole list or edit an individual list item.")
+        start, end = moving.node.start, moving.end
+        at = self._anchor(target_block_id, position)
+        if target_block_id == block_id or start < at < end:
+            raise ValueError("Cannot move a block into itself.")
+        if target_block_id != "end":
+            target = self._block(target_block_id)
+            if start <= target.node.start and target.end <= end:
+                raise ValueError("Choose a destination outside the block being moved.")
+        value = self.source[start:end]
+        if at <= start:
+            return at, end, value + self.source[at:start]
+        return start, at, self.source[end:at] + value
 
     def edit(self, operation, block_id, **args):
         """Return the one half-open range affected by an operation and its replacement."""
-        if operation in ("insert_section", "insert_paragraph"):
-            if block_id == "end" and args["position"] == "after":
-                at = len(self.source)
-            else:
-                block = self._block(block_id)
-                at = block.node.start if args["position"] == "before" else block.end
+        html = args.get("html", args.get("content"))
+        if operation == "move_block":
+            return self._move(block_id, args["target_block_id"], args["position"])
+        if operation in ("insert_section", "insert_paragraph", "insert_block"):
+            at = self._anchor(block_id, args["position"])
+            if operation == "insert_block":
+                value = fragment(html)
+                if not value.strip():
+                    raise ValueError("Supply a nonempty HTML fragment.")
+                return at, at, value
             if operation == "insert_paragraph":
-                return at, at, "<p>" + plain(args["text"]) + "</p>"
+                return at, at, "<p>" + _value(args.get("text"), html) + "</p>"
             level = args["level"]
             title = f"<h{level}>{plain(args['title'])}</h{level}>"
             content = fragment(args["content"])
@@ -415,11 +612,29 @@ class HTMLDocument:
             node = self._block(block_id, "paragraph").node
             return node.inner, node.close, fragment(args["content"], inline=True)
 
-        if operation in ("update_table_cell", "add_table_row"):
+        if operation in ("replace_list", "insert_list_item", "replace_list_item", "delete_list_item"):
+            kind = "list" if operation in ("replace_list", "insert_list_item") else "list_item"
+            return _list_edit(operation, self._block(block_id, kind).node, args, html)
+
+        if operation == "replace_table":
+            node = self._block(block_id, "table").node
+            replacement = _whole(html, {"table"})
+            if not any(_cells(row) for _, row in _physical_rows(replacement)):
+                raise ValueError("Supply a table with at least one row and cell.")
+            return node.start, node.end, html
+
+        if operation in ("update_table_cell", "add_table_row", "insert_table_row", "delete_table_row"):
             table = Table(self._block(block_id, "table").node)
-            if operation == "add_table_row":
-                return table.append(args["values"])
+            if operation in ("add_table_row", "insert_table_row"):
+                idx = args["index"] if operation == "insert_table_row" else None
+                if operation == "insert_table_row" and idx is None:
+                    raise ValueError("Supply a one-based row index.")
+                return table.insert(self.source, args.get("values"), args.get("values_html"), idx)
+            if operation == "delete_table_row":
+                return table.delete(args["index"])
             cell = table.cell(args["row"], args["column"])
+            if html is not None:
+                return cell.inner, cell.close, _value(args.get("text"), html)
             return simple_edit(cell, self.source, args["text"])
 
         block = self._block(block_id)
@@ -433,20 +648,49 @@ class HTMLDocument:
         raise ValueError("Unknown body operation.")
 
 
+_BLOCK = _HEADINGS | _LISTS | {
+    "", "article", "aside", "blockquote", "br", "caption", "details", "div", "figcaption",
+    "figure", "footer", "header", "hr", "li", "main", "p", "pre", "section", "summary",
+    "table", "tbody", "td", "tfoot", "th", "thead", "tr",
+}
+
+
+def _normalized(raw, significant, left, right):
+    """Collapse only ordinary HTML whitespace, never nonbreaking or mathematical spaces."""
+    value = unescape(raw)
+    if significant or _MATH.search(value):
+        return value
+    value = re.sub(r"[ \f\t\r\n]+", " ", value)
+    if left in _BLOCK:
+        value = value.lstrip(" ")
+    if right in _BLOCK:
+        value = value.rstrip(" ")
+    return value
+
+
 def equivalent(first: str, second: str) -> bool:
-    """Allow harmless server changes to entity spelling, quotes and void tags."""
+    """Compare saved HTML after normalizing entities, ordinary whitespace and void tags.
+
+    Code, preformatted sections and embedded formulas remain whitespace-sensitive.
+    Never serialize the normalized tree back into the stored main text.
+    """
     def signature(source):
-        def parts(node):
+        def parts(node, significant=False):
             if node.tag == "#comment":
                 yield source[node.start:node.end]
                 return
             yield node.tag, node.attrs
+            style = (node.attrs.get("style") or "").lower()
+            significant = (significant or node.tag in _OPAQUE or node.tag in {"code", "pre"}
+                           or "white-space" in style or "math" in (node.attrs.get("class") or "").lower())
             pos = node.inner
+            previous = node.tag
             for child in node.children:
-                yield unescape(source[pos:child.start])
-                yield from parts(child)
+                yield _normalized(source[pos:child.start], significant, previous, child.tag)
+                yield from parts(child, significant)
+                previous = child.tag
                 pos = child.end
-            yield unescape(source[pos:node.close])
+            yield _normalized(source[pos:node.close], significant, previous, node.tag)
             yield None
         return list(parts(parse(source)))
     return signature(first) == signature(second)

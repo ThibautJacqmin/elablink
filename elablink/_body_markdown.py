@@ -133,9 +133,9 @@ class MarkdownDocument:
             rows.append([(start, end, token) for (start, end), token in zip(cells, self.cell_tokens[i])])
         return rows
 
-    def _summary(self, block):
+    def _summary(self, block, text_chars=140):
         label = " ".join(block.label.split())
-        data = dict(id=block.id, type=block.type, parent=block.parent, text=label[:140])
+        data = dict(id=block.id, type=block.type, parent=block.parent, text=label[:text_chars])
         if block.type == "section":
             data.update(level=block.level, accordion=False, text=label)
         if block.type == "table":
@@ -147,8 +147,8 @@ class MarkdownDocument:
                 data.update(rows=len(rows), columns=len(rows[0]))
         return data
 
-    def outline(self):
-        return [self._summary(block) for block in self.blocks.values()]
+    def outline(self, text_chars=140):
+        return [self._summary(block, text_chars) for block in self.blocks.values()]
 
     def read(self, block_id):
         block = self._block(block_id)

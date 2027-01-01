@@ -40,91 +40,184 @@ def _document(source, fmt):
 
 def _check(actual, expected):
     if not isinstance(expected, str) or expected != actual:
-        raise ValueError("Body version mismatch. Read the current outline and select the target again.")
+        raise ValueError("version_mismatch: Body version mismatch. Read the current outline and select the target again.")
 
 
-def outline(record):
-    source, fmt, version = _snapshot(record, record.refresh())
-    return {"format": fmt, "version": version, "blocks": _document(source, fmt).outline()}
+def _remember(record, data, version):
+    from ._body_history import remember
+    remember(record, data, version)
 
 
-def read(record, block_id, expected_version):
-    source, fmt, version = _snapshot(record, record.refresh())
-    _check(version, expected_version)
-    block = _document(source, fmt).read(block_id)
-    return {**block, "format": fmt, "version": version}
+def _open(record, expected_version):
+    data = record.refresh()
+    source, fmt, version = _snapshot(record, data)
+    if expected_version is not None:
+        _check(version, expected_version)
+    _remember(record, data, version)
+    return data, _document(source, fmt), {"format": fmt, "version": version,
+                                         "modified_at": data.get("modified_at")}
 
 
-def _validate(operation, fmt, args):
-    """Distinguish literal text from rich fragments and reject accidental conversion."""
-    if "html" in args:
-        html = args.pop("html")
-        markdown = args.pop("markdown")
-        content, wrong = (html, markdown) if fmt == "html" else (markdown, html)
-        if not isinstance(content, str) or wrong is not None:
-            raise ValueError(f"This record uses {fmt}. Supply only the {fmt} parameter.")
-        args["content"] = content
-    for name in ("include_subsections", "accordion"):
-        if name in args and type(args[name]) is not bool:
-            raise ValueError(f"{name} must be a boolean.")
-    for name in ("text", "old", "new", "title"):
-        if name in args and not isinstance(args[name], str):
-            raise ValueError(f"{name} must be a string.")
-    if "position" in args and args["position"] not in ("before", "after"):
-        raise ValueError("Choose 'before' or 'after'.")
-    if "level" in args and (type(args["level"]) is not int or not 1 <= args["level"] <= 6):
-        raise ValueError("Choose a heading level from 1 through 6.")
-    if operation in ("insert_section", "rename_heading"):
-        title = args.get("title", args.get("text"))
-        if not title.strip() or "\n" in title or "\r" in title:
-            raise ValueError("Supply a nonempty, single-line heading.")
-    if operation == "insert_paragraph" and not args["text"].strip():
-        raise ValueError("Supply a nonempty paragraph.")
+def outline(record, section_id=None, depth=None, types=None, text_chars=140,
+            offset=0, limit=None, expected_version=None):
+    from ._body_reads import outline as project
+    data, doc, meta = _open(record, expected_version)
+    return {**meta, **project(record, data, doc, section_id, depth, types, text_chars, offset, limit)}
 
 
-def _snippet(text):
-    return text if len(text) <= 500 else text[:245] + " … " + text[-245:]
+def read(record, block_id, expected_version, fields=None, offset=0, limit=None):
+    from ._body_reads import read as project
+    if expected_version is None:
+        raise ValueError("version_mismatch: supply the version from the outline.")
+    data, doc, meta = _open(record, expected_version)
+    return {**meta, **project(record, data, doc, block_id, fields, offset, limit)}
 
 
-def edit(record, operation, block_id, expected_version, preview, **args):
-    """Plan, optionally preview, then recheck and save exactly one body field."""
+def find(record, query, regex=False, section_id=None, offset=0, limit=50, expected_version=None):
+    from ._body_reads import find as search
+    _, doc, meta = _open(record, expected_version)
+    return {**meta, **search(doc, query, regex, section_id, offset, limit)}
+
+
+def _attribute_changes(before, after):
+    """Explain changed attributes even when a long file URL fills the excerpt."""
+    from html.parser import HTMLParser
+
+    class Start(HTMLParser):
+        tag = None
+
+        def handle_starttag(self, tag, attrs):
+            self.tag, self.attrs = tag, dict(attrs)
+
+    left, right = Start(), Start()
+    left.feed(before)
+    right.feed(after)
+    if not left.tag or left.tag != right.tag:
+        return []
+    changes = []
+    for key in sorted(left.attrs.keys() | right.attrs.keys()):
+        if key in left.attrs and key in right.attrs and left.attrs[key] == right.attrs[key]:
+            continue
+        old, new = left.attrs.get(key), right.attrs.get(key)
+        changes.append(dict(type="attribute", tag=left.tag[:40], attribute=key[:60],
+                            before=old[:100] if old is not None else None,
+                            after=new[:100] if new is not None else None,
+                            truncated=len(old or "") > 100 or len(new or "") > 100))
+    return changes
+
+
+def _verify(proposed, saved, fmt, saved_fmt):
+    """Provide specific, bounded evidence of unexpected rewriting after a PATCH."""
+    import re
+    from difflib import SequenceMatcher
+    if fmt == saved_fmt:
+        if proposed == saved:
+            return True, [], False
+        if fmt == "html":
+            try:
+                if equivalent(proposed, saved):
+                    return True, [], False
+            except ValueError:
+                pass
+        elif proposed.replace("\r\n", "\n") == saved.replace("\r\n", "\n"):
+            return True, [], False
+    # Compare tags and text runs, not all character pairs in a large document.
+    def tokens(value):
+        return re.findall(r"<[^>]*>|[^<]+|<", value) if fmt == "html" else value.splitlines(True)
+    a, b = tokens(proposed), tokens(saved)
+    differences = []
+    if fmt != saved_fmt:
+        differences.append({"type": "format", "before": fmt, "after": saved_fmt})
+    for op, i, j, k, n in SequenceMatcher(None, a, b).get_opcodes():
+        if op == "equal":
+            continue
+        if len(differences) >= 6:
+            return False, differences, True
+        before, after = "".join(a[i:j]), "".join(b[k:n])
+        if fmt == "html" and op == "replace" and j == i + 1 and n == k + 1 and before.startswith("<"):
+            try:
+                details = _attribute_changes(before, after)
+            except (ValueError, AssertionError, IndexError):
+                details = []
+            if details:
+                differences.extend(details)
+                if len(differences) > 6:
+                    return False, differences[:6], True
+                continue
+        differences.append({"type": op, "before": before[:100], "after": after[:100],
+                            "truncated": len(before) > 100 or len(after) > 100})
+    return False, differences, any(row.get("truncated") for row in differences)
+
+
+def apply(record, edits, expected_version, preview=False, reason=None, *, resolve_uploads=True,
+          confirm=None):
+    """Validate all edits, recheck once, then issue one body-only write.
+
+    Record and upload changes have separate eLabFTW endpoints. An optional
+    comment is sent only after the body save has been independently verified.
+    """
+    from ._body_batch import plan
     if type(preview) is not bool:
         raise ValueError("preview must be a boolean.")
-    source, fmt, version = _snapshot(record, record.refresh())
+    if reason is not None and (not isinstance(reason, str) or not reason.strip() or len(reason) > 1000):
+        raise ValueError("Supply a nonempty edit reason of up to 1000 characters.")
+    data = record.refresh()
+    source, fmt, version = _snapshot(record, data)
     _check(version, expected_version)
-    _validate(operation, fmt, args)
-    document = _document(source, fmt)
-    start, end, replacement = document.edit(operation, block_id, **args)
-    if not 0 <= start <= end <= len(source):
-        raise ValueError("Unsafe body range. Read the current outline again.")
-    updated = source[:start] + replacement + source[end:]
-    changed = updated != source
-    result = {
-        "version": version, "format": fmt, "block_id": block_id, "preview": preview,
-        "changed": changed, "applied": False, "before": _snippet(source[start:end]),
-        "after": _snippet(replacement), "truncated": max(end - start, len(replacement)) > 500,
-    }
-    if not changed:
+    updated, result = plan(record, data, source, fmt, edits, resolve_uploads)
+    result.update(version=version, modified_at=data.get("modified_at"), format=fmt,
+                  changed=updated != source, applied=False, preview=preview, stored_equals_sent=None)
+    if preview or source == updated:
         return result
 
-    # Parse the complete proposal before writing, including new section boundaries.
-    _document(updated, fmt)
-    if preview:
-        return result
-
+    if confirm is not None:
+        confirm({**result, "preview": True})
+    _remember(record, data, version)
     _check(_snapshot(record, record.refresh())[2], version)
-    # Both record kinds re-read the server in _sync. A failed verification can
-    # mean the change is already saved. Never repeat or roll back automatically.
-    record._sync({"body": updated})
-    saved, saved_fmt, new_version = _snapshot(record, record._data)
-    matches = saved_fmt == fmt and saved == updated
-    if not matches and saved_fmt == fmt == "html":
-        try:
-            matches = equivalent(updated, saved)
-        except ValueError:
-            matches = False
+    try:
+        if edits[0].get("operation", edits[0].get("op")) == "append_record_body":
+            record._sync({"bodyappend": updated[len(source):]})
+        else:
+            record._sync({"body": updated})
+        saved_data = record._data
+        saved, saved_fmt, new_version = _snapshot(record, saved_data)
+    except Exception as exc:
+        from .exceptions import safe_error_message
+        raise RuntimeError("Body save unconfirmed. Inspect the record before retrying. "
+                           + safe_error_message(exc)) from None
+    if new_version == version:
+        raise RuntimeError("sanitiser_changed_content: body unchanged after save. Inspect it before retrying.")
+    try:
+        _remember(record, saved_data, new_version)
+    except Exception:
+        # A local disk error after a verified save must not invite a second append.
+        result.update(history_recorded=False, history_warning="Body saved. Local snapshot unavailable.")
+    matches, differences, truncated = _verify(updated, saved, fmt, saved_fmt)
+    result.update(applied=True, version=new_version, modified_at=saved_data.get("modified_at"),
+                  stored_equals_sent=matches, stored_exact=saved == updated,
+                  sanitiser_changes=differences, truncated=result["truncated"] or truncated)
     if not matches:
-        raise RuntimeError(
-            "The saved body differs from the proposed edit. Inspect the record before retrying."
-        )
-    return {**result, "version": new_version, "applied": True}
+        result.update(error_code="sanitiser_changed_content", refresh_outline=True,
+                      warning="Saved body differs. Inspect the record before retrying.")
+    elif reason is not None:
+        from html import escape
+        try:
+            record.add_comment("Edit reason: " + escape(reason.strip()))
+            result["reason_recorded"] = True
+        except Exception:
+            result.update(reason_recorded=False, warning="Body saved. Reason comment not confirmed. Check comments.")
+    from ._body_reads import size
+    if size(result) > 19500:
+        result.update(truncated=True, refresh_outline=True)
+        for change in result["changes"]:
+            change.pop("before", None)
+            change.pop("after", None)
+    return result
+
+
+def edit(record, operation, block_id, expected_version, preview, *, reason=None, **args):
+    """Route Python convenience methods through the same planner as MCP batches."""
+    from ._body_batch import _ALIASES, _SPECS
+    name = _ALIASES[operation]
+    return apply(record, [{"operation": name, _SPECS[name][1]: block_id, **args}],
+                 expected_version, preview, reason)

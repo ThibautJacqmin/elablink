@@ -12,6 +12,11 @@ Experiments
 .. autoclass:: elablink.experiment.Experiment
    :members:
 
+Both experiments and resources also expose these history and retry helpers.
+
+.. autoclass:: elablink._body_history.BodyHistory
+   :members:
+
 Resources
 ---------
 

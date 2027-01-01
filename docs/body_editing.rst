@@ -1,9 +1,12 @@
 Edit part of the main text
 ==========================
 
-eLabLink 1.3.0 can read and change individual
+Since version 1.3, eLabLink can read and change individual
 sections, paragraphs and tables on both experiments and resources. These methods
 are available on the Python record object. The Attachment Browser is unchanged.
+
+See :doc:`body_workflows` for rich content,
+compact reads, batches and concurrent edits.
 
 For a lab logbook, use **HTML with LaTeX equations**. This gives you native
 headings, collapsible sections, inline images and editable tables. In eLabFTW,
@@ -30,7 +33,8 @@ The ordered outline contains section IDs such as ``s1``, paragraphs such as
 ``p1`` and tables such as ``t1``. For a repeated heading, use its parent and
 position to select the right occurrence. Check ``level`` and ``accordion`` on
 sections. The IDs are local to this version of this record. Read a fresh
-outline after saving. Only the selected block needs to be shown to an assistant.
+outline after saving, or use the ID mapping returned in version 1.4.
+Only the selected block needs to be shown to an assistant.
 
 .. code-block:: python
 
@@ -110,9 +114,9 @@ in stored order, including header rows. A sorted display can show another order.
                             expected_version=version, preview=True)
    record.add_table_row("t1", ["B", "Ready"], expected_version=version, preview=True)
 
-Use rectangular tables without merged cells or nested tables. Supply one plain
-string per column. The editor keeps simple cell formatting and rejects ambiguous
-rich content. Use a unique text replacement for a phrase within a complex cell.
+Use rectangular tables without merged cells or nested tables. For plain rows,
+supply one string per column. For a phrase within a complex cell, use a unique
+text replacement. Version 1.4 adds explicit HTML cells and rows.
 
 Markdown records
 ----------------
@@ -136,8 +140,8 @@ What is saved
   block and the full replacement before saving. A preview or an unchanged
   proposal sends no write.
 * eLabFTW stores the body as a single field. eLabLink edits the selected source
-  range locally and sends only the resulting ``body`` field. It never writes
-  steps, attachments, comments, metadata or editor settings during these edits.
+  range locally and sends only the resulting ``body`` field for block edits.
+  Supplying an optional reason in version 1.4 requests a separate comment.
 * A fresh read before saving rejects a changed version. This is not an atomic
   lock. Avoid concurrent edits in the web editor. eLabLink reads back the result
   and reports unexpected changes, including server filtering. If a timeout or

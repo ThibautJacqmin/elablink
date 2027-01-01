@@ -10,6 +10,7 @@ remote eLabFTW experiments and their attachments, tags, steps, and comments.
 from __future__ import annotations
 
 from . import _body
+from ._body_history import BodyHistory
 from .exceptions import (
     InvalidStatus, InvalidCategory, InvalidTag, DeletedExperiment,
     OwnershipTransferError,
@@ -52,7 +53,7 @@ def _read_record_json(getter, record_id: int, **request_options) -> dict[str, An
     return record
 
 
-class Experiment:
+class Experiment(BodyHistory):
     """Represents a remote eLabFTW experiment with convenience helpers."""
 
     entity_type = "experiments"
@@ -986,89 +987,261 @@ class Experiment:
     def body(self, value: str):
         self.main_text = value
 
-    def body_outline(self) -> dict:
-        """Read the current format, version and ordered sections, paragraphs and tables.
+    def body_outline(
+        self, *, section_id=None, depth=None, types=None, text_chars=140,
+        offset=0, limit=None, expected_version=None,
+    ) -> dict:
+        """List blocks in source order. Depth zero selects only the subtree root."""
+        return _body.outline(self, section_id, depth, types, text_chars, offset, limit, expected_version)
 
-        Block IDs are local to this snapshot. Refresh the outline after any save.
-        """
-        return _body.outline(self)
+    def get_body_block(
+        self, block_id: str, *, expected_version: str, fields=None, offset=0, limit=None,
+    ) -> dict:
+        """Read selected fields of one block. HTML tables include raw cells_html."""
+        return _body.read(self, block_id, expected_version, fields, offset, limit)
 
-    def get_body_block(self, block_id: str, *, expected_version: str) -> dict:
-        """Read one block from a matching outline, including descendants and table cells."""
-        return _body.read(self, block_id, expected_version)
+    def find_in_record_body(
+        self, query: str, *, regex=False, section_id=None, offset=0, limit=50, expected_version=None,
+    ) -> dict:
+        """Return block IDs and excerpts matching a literal phrase or a time-limited regex."""
+        return _body.find(self, query, regex, section_id, offset, limit, expected_version)
+
+    def apply_record_edits(self, edits: list[dict], *, expected_version: str,
+                           preview=False, reason=None, confirm=None) -> dict:
+        """Plan up to 50 operations against one outline and save the resulting body once."""
+        return _body.apply(self, edits, expected_version, preview, reason, confirm=confirm)
+
+    def check_record_links(self, *, offset=0, limit=50) -> dict:
+        """Report missing, unreferenced and duplicate uploads without following URLs."""
+        from ._body_links import Uploads
+
+        data = self.refresh()
+        raw, fmt, version = _body._snapshot(self, data)
+        if fmt != "html":
+            raise ValueError("Attachment link inspection currently requires HTML.")
+        return {"version": version, **Uploads(self, data).audit(raw, offset, limit)}
+
+    def replace_attachment_and_links(
+        self, upload_id: int, path, *, expected_version: str, preview=False, reason=None, confirm=None,
+    ) -> dict:
+        """Replace an upload and repair its HTML links, reporting any partial success."""
+        from ._body_links import replace_file
+
+        source = Path(path)
+        if not source.is_file():
+            raise FileNotFoundError(source)
+        return replace_file(self, upload_id, source, expected_version=expected_version,
+                            preview=preview, reason=reason, confirm=confirm)
 
     def replace_section(
-        self, section_id: str, html: str | None = None, *, markdown: str | None = None,
+        self,
+        section_id: str, html: str | None = None, *, markdown: str | None = None,
         include_subsections: bool = False, expected_version: str, preview: bool = False,
+        reason: str | None = None,
     ) -> dict:
-        """Replace the section introduction while preserving its heading or summary.
-
-        Supply the fragment in the original format. Set include_subsections=True
-        to replace everything up to the end of the selected section.
-        """
-        return _body.edit(self, "replace_section", section_id, expected_version, preview,
-                          html=html, markdown=markdown, include_subsections=include_subsections)
-
-    def rename_heading(
-        self, section_id: str, text: str, *, expected_version: str, preview: bool = False,
-    ) -> dict:
-        """Rename a heading or accordion summary, preserving the section contents."""
-        return _body.edit(self, "rename_heading", section_id, expected_version, preview, text=text)
+        """Replace an introduction, preserving the title and optionally subsections."""
+        return _body.edit(
+            self, "replace_section", section_id, expected_version, preview, reason=reason,
+            html=html, markdown=markdown, include_subsections=include_subsections,
+        )
 
     def insert_section(
-        self, block_id: str, title: str, html: str | None = None, *, markdown: str | None = None,
-        level: int = 2, accordion: bool = False, position: str = "after",
-        expected_version: str, preview: bool = False,
+        self,
+        block_id: str, title: str, html: str | None = None, *, markdown: str | None = None,
+        level: int = 2, accordion: bool = False, position: str = "after", expected_version: str,
+        preview: bool = False, reason: str | None = None,
     ) -> dict:
-        """Insert a heading and content before or after a block, or at ID 'end'.
+        """Insert a heading and content. HTML supports a collapsible accordion."""
+        return _body.edit(
+            self, "insert_section", block_id, expected_version, preview, reason=reason,
+            title=title, html=html, markdown=markdown, level=level, accordion=accordion,
+            position=position,
+        )
 
-        Levels run from 1 to 6. HTML records can use an eLabFTW accordion.
-        """
-        return _body.edit(self, "insert_section", block_id, expected_version, preview,
-                          title=title, html=html, markdown=markdown, level=level,
-                          accordion=accordion, position=position)
+    def rename_heading(
+        self,
+        section_id: str, text: str, *, expected_version: str, preview: bool = False,
+        reason: str | None = None,
+    ) -> dict:
+        """Rename an ordinary heading or an accordion summary."""
+        return _body.edit(
+            self, "rename_heading", section_id, expected_version, preview, reason=reason,
+            text=text,
+        )
 
     def replace_text(
-        self, block_id: str, old: str, new: str, *, expected_version: str, preview: bool = False,
+        self,
+        block_id: str, old: str, new: str, *, expected_version: str, preview: bool = False,
+        reason: str | None = None,
     ) -> dict:
-        """Replace one unique literal match, without editing attributes or crossing markup."""
-        return _body.edit(self, "replace_text", block_id, expected_version, preview, old=old, new=new)
+        """Replace one exact, unique visible phrase without crossing markup."""
+        return _body.edit(
+            self, "replace_text", block_id, expected_version, preview, reason=reason,
+            old=old, new=new,
+        )
 
     def replace_paragraph(
-        self, paragraph_id: str, html: str | None = None, *, markdown: str | None = None,
-        expected_version: str, preview: bool = False,
+        self,
+        paragraph_id: str, html: str | None = None, *, markdown: str | None = None,
+        expected_version: str, preview: bool = False, reason: str | None = None,
     ) -> dict:
-        """Replace the contents of a paragraph. For HTML supply inline markup without p tags."""
-        return _body.edit(self, "replace_paragraph", paragraph_id, expected_version, preview,
-                          html=html, markdown=markdown)
+        """Replace paragraph contents without changing its outer attributes."""
+        return _body.edit(
+            self, "replace_paragraph", paragraph_id, expected_version, preview, reason=reason,
+            html=html, markdown=markdown,
+        )
 
     def insert_paragraph(
-        self, block_id: str, text: str, *, position: str = "after",
-        expected_version: str, preview: bool = False,
+        self,
+        block_id: str, text: str | None = None, *, html: str | None = None, position: str = "after",
+        expected_version: str, preview: bool = False, reason: str | None = None,
     ) -> dict:
-        """Insert a plain text paragraph before or after the selected block."""
-        return _body.edit(self, "insert_paragraph", block_id, expected_version, preview,
-                          text=text, position=position)
+        """Insert either literal text or inline HTML as a new paragraph."""
+        return _body.edit(
+            self, "insert_paragraph", block_id, expected_version, preview, reason=reason,
+            text=text, html=html, position=position,
+        )
 
     def delete_body_block(
-        self, block_id: str, *, expected_version: str, preview: bool = False,
+        self,
+        block_id: str, *, expected_version: str, preview: bool = False, reason: str | None = None,
     ) -> dict:
-        """Remove one paragraph, table or complete section including its descendants."""
-        return _body.edit(self, "delete_body_block", block_id, expected_version, preview)
+        """Remove a block, including all descendants of a section."""
+        return _body.edit(
+            self, "delete_body_block", block_id, expected_version, preview, reason=reason,
+        )
 
     def update_table_cell(
-        self, table_id: str, row: int, column: int, text: str, *,
-        expected_version: str, preview: bool = False,
+        self,
+        table_id: str, row: int, column: int, text: str | None = None, *, html: str | None = None,
+        expected_version: str, preview: bool = False, reason: str | None = None,
     ) -> dict:
-        """Set a cell's plain text using one-based row and column, including headers."""
-        return _body.edit(self, "update_table_cell", table_id, expected_version, preview,
-                          row=row, column=column, text=text)
+        """Edit a one-based cell, including header rows. Supply text or inline HTML."""
+        return _body.edit(
+            self, "update_table_cell", table_id, expected_version, preview, reason=reason,
+            row=row, column=column, text=text, html=html,
+        )
 
     def add_table_row(
-        self, table_id: str, values: list[str], *, expected_version: str, preview: bool = False,
+        self,
+        table_id: str, values: list[str] | None = None, *, values_html: list[str] | None = None,
+        expected_version: str, preview: bool = False, reason: str | None = None,
     ) -> dict:
-        """Append a row to a rectangular table. Supply one plain string per column."""
-        return _body.edit(self, "add_table_row", table_id, expected_version, preview, values=values)
+        """Append one row of plain strings or HTML fragments, inheriting row styling."""
+        return _body.edit(
+            self, "add_table_row", table_id, expected_version, preview, reason=reason,
+            values=values, values_html=values_html,
+        )
+
+    def insert_table_row(
+        self,
+        table_id: str, index: int, values: list[str] | None = None, *,
+        values_html: list[str] | None = None, expected_version: str, preview: bool = False,
+        reason: str | None = None,
+    ) -> dict:
+        """Insert a row at a one-based index. Pass values or values_html."""
+        return _body.edit(
+            self, "insert_table_row", table_id, expected_version, preview, reason=reason,
+            index=index, values=values, values_html=values_html,
+        )
+
+    def delete_table_row(
+        self,
+        table_id: str, index: int, *, expected_version: str, preview: bool = False,
+        reason: str | None = None,
+    ) -> dict:
+        """Delete one row of a simple HTML table by one-based index."""
+        return _body.edit(
+            self, "delete_table_row", table_id, expected_version, preview, reason=reason,
+            index=index,
+        )
+
+    def replace_table(
+        self,
+        table_id: str, html: str, *, expected_version: str, preview: bool = False,
+        reason: str | None = None,
+    ) -> dict:
+        """Replace an entire table with complete table markup."""
+        return _body.edit(
+            self, "replace_table", table_id, expected_version, preview, reason=reason,
+            html=html,
+        )
+
+    def replace_list(
+        self,
+        list_id: str, html: str, *, expected_version: str, preview: bool = False,
+        reason: str | None = None,
+    ) -> dict:
+        """Replace a list with a complete ordered or unordered list."""
+        return _body.edit(
+            self, "replace_list", list_id, expected_version, preview, reason=reason,
+            html=html,
+        )
+
+    def insert_list_item(
+        self,
+        list_id: str, index: int, text: str | None = None, *, html: str | None = None,
+        expected_version: str, preview: bool = False, reason: str | None = None,
+    ) -> dict:
+        """Insert an item at a one-based position, retaining the surrounding list."""
+        return _body.edit(
+            self, "insert_list_item", list_id, expected_version, preview, reason=reason,
+            index=index, text=text, html=html,
+        )
+
+    def replace_list_item(
+        self,
+        item_id: str, text: str | None = None, *, html: str | None = None, expected_version: str,
+        preview: bool = False, reason: str | None = None,
+    ) -> dict:
+        """Set an item's inner content without removing child lists."""
+        return _body.edit(
+            self, "replace_list_item", item_id, expected_version, preview, reason=reason,
+            text=text, html=html,
+        )
+
+    def delete_list_item(
+        self,
+        item_id: str, *, expected_version: str, preview: bool = False, reason: str | None = None,
+    ) -> dict:
+        """Delete an item and its nested content."""
+        return _body.edit(
+            self, "delete_list_item", item_id, expected_version, preview, reason=reason,
+        )
+
+    def insert_block(
+        self,
+        block_id: str, html: str, *, position: str = "after", expected_version: str,
+        preview: bool = False, reason: str | None = None,
+    ) -> dict:
+        """Insert an HTML fragment at a block boundary or at 'end'."""
+        return _body.edit(
+            self, "insert_block", block_id, expected_version, preview, reason=reason,
+            html=html, position=position,
+        )
+
+    def insert_image(
+        self,
+        block_id: str, upload_id: int, *, width: int = 400, alt: str | None = None,
+        caption_html: str | None = None, position: str = "after", expected_version: str,
+        preview: bool = False, reason: str | None = None,
+    ) -> dict:
+        """Insert an image from this record, optionally with a linked HTML caption."""
+        return _body.edit(
+            self, "insert_image", block_id, expected_version, preview, reason=reason,
+            upload_id=upload_id, width=width, alt=alt, caption_html=caption_html, position=position,
+        )
+
+    def move_block(
+        self,
+        block_id: str, target_block_id: str, *, position: str = "after", expected_version: str,
+        preview: bool = False, reason: str | None = None,
+    ) -> dict:
+        """Move an intact block including any subsections before or after a target."""
+        return _body.edit(
+            self, "move_block", block_id, expected_version, preview, reason=reason,
+            target_block_id=target_block_id, position=position,
+        )
 
     @property
     def status(self):

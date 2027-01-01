@@ -139,13 +139,15 @@ class Client:
         upload_id: int,
         file_path: str | Path,
         comment: str = "Uploaded via API",
-    ) -> None:
+        *,
+        return_id: bool = False,
+    ) -> Optional[int]:
         """Upload a new version and archive the previous attachment.
 
         The generated replacement method omits the multipart ``action`` field;
         eLabFTW then creates another active file instead of replacing the old one.
         """
-        self.api_client.call_api(
+        result = self.api_client.call_api(
             "/{entity_type}/{id}/uploads/{subid}",
             "POST",
             path_params={"entity_type": entity_type, "id": entity_id, "subid": upload_id},
@@ -154,8 +156,18 @@ class Client:
             files={"file": str(file_path)},
             auth_settings=["token"],
             response_type=None,
-            _return_http_data_only=True,
+            _return_http_data_only=not return_id,
         )
+        if return_id:
+            # Never guess from a filename or follow the Location as a URL.
+            _, status, headers = result
+            location = headers.get("Location") or headers.get("location") or ""
+            path = urlsplit(location).path
+            match = re.search(rf"(?:^|/){re.escape(entity_type)}/{entity_id}/uploads/([1-9][0-9]*)/?$", path)
+            if status != 201 or not match:
+                raise RuntimeError("Upload replacement returned no verified ID. Refresh attachments before retrying.")
+            return int(match[1])
+        return None
 
     def load_experiment(self, ID: int = None, title: str = None):
         """Load an experiment by ID or by title.
